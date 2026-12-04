@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Customizable Study Journal — Interactive Digital Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;display=swap" rel="stylesheet">
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background: #efe8da; color: #1c1917; -webkit-tap-highlight-color: transparent;
+      }
+
+      /* 1. 3D STUDIO VIEW */
+      #studio-view {
+        position: fixed; inset: 0; display: flex; flex-direction: row;
+        background: radial-gradient(circle at 36% 44%, #faf6ee 0%, #ebe1cf 62%, #ded1bb 100%);
+        transition: opacity 0.45s ease, transform 0.45s ease; z-index: 10;
+      }
+      #studio-view.hidden-studio { opacity: 0; pointer-events: none; transform: scale(1.03); }
+
+      .studio-stage {
+        position: relative; flex: 1; min-width: 0; height: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+      }
+      #studio-canvas-container {
+        position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none;
+      }
+      #studio-canvas-container:active { cursor: grabbing; }
+
+      .studio-top-badge {
+        position: absolute; top: 18px; left: 22px; z-index: 20;
+        display: inline-flex; align-items: center; gap: 9px; padding: 8px 15px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px);
+        border: 1px solid rgba(28, 25, 23, 0.1); font-size: 13px; font-weight: 600; color: #1c1917;
+        box-shadow: 0 4px 16px rgba(28, 25, 23, 0.06);
+      }
+      .studio-top-badge .dot {
+        width: 8px; height: 8px; border-radius: 50%; background: #16a34a;
+        box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+      }
+      .studio-hint-pill {
+        position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 20;
+        padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.65);
+        backdrop-filter: blur(8px); border: 1px solid rgba(28, 25, 23, 0.08);
+        font-size: 12px; font-weight: 500; color: #57534e; pointer-events: none;
+      }
+      .open-journal-cta {
+        position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 25;
+        display: inline-flex; align-items: center; gap: 10px; padding: 14px 30px; border-radius: 999px;
+        border: none; background: #1c1917; color: #fdfbf7; font-size: 15px; font-weight: 600;
+        cursor: pointer; box-shadow: 0 14px 34px rgba(28, 25, 23, 0.28);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+      .open-journal-cta:hover {
+        transform: translateX(-50%) translateY(-2px); background: #292524;
+        box-shadow: 0 18px 40px rgba(28, 25, 23, 0.34);
+      }
+
+      .studio-sidebar {
+        width: 340px; max-width: 100%; height: 100%; background: rgba(253, 251, 247, 0.94);
+        backdrop-filter: blur(18px); border-left: 1px solid rgba(28, 25, 23, 0.1);
+        padding: 22px 20px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; z-index: 22;
+      }
+      .sidebar-heading { margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 20px; font-weight: 700; }
+      .sidebar-sub { margin: 3px 0 0; font-size: 12.5px; color: #57534e; }
+      .control-group { display: flex; flex-direction: column; gap: 7px; }
+      .control-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #57534e; }
+      .studio-input, .studio-select {
+        width: 100%; padding: 9px 12px; border-radius: 11px; border: 1px solid rgba(28, 25, 23, 0.14);
+        background: #ffffff; color: #1c1917; font-size: 13px; font-family: inherit; outline: none;
+      }
+      .studio-input:focus, .studio-select:focus { border-color: #1c1917; }
+      .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .swatch-btn {
+        width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.18); cursor: pointer; transition: transform 0.16s ease;
+      }
+      .swatch-btn.active { transform: scale(1.12); box-shadow: 0 0 0 2px #1c1917; }
+      .chip-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+      .chip-btn {
+        padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(28, 25, 23, 0.12);
+        background: #ffffff; color: #44403c; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center;
+      }
+      .chip-btn:hover { background: #f5f0e6; }
+      .chip-btn.active { background: #1c1917; color: #fdfbf7; border-color: #1c1917; }
+      .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .toggle-row {
+        display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+        border-radius: 11px; background: #f5f0e6; font-size: 12.5px; font-weight: 600;
+      }
+      .toggle-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: #1c1917; cursor: pointer; }
+
+      @media (max-width: 860px) {
+        #studio-view { flex-direction: column; }
+        .studio-stage { height: 54%; flex: none; }
+        .studio-sidebar { width: 100%; height: 46%; border-left: none; border-top: 1px solid rgba(28, 25, 23, 0.12); padding: 16px; }
+        .open-journal-cta { bottom: 14px; padding: 11px 22px; font-size: 14px; }
+      }
+
+      /* 2. FULLSCREEN JOURNAL WORKSPACE */
+      #journal-workspace { position: fixed; inset: 0; display: none; flex-direction: column; background: #e5dec9; z-index: 30; }
+      #journal-workspace.active-workspace { display: flex; }
+
+      .workspace-topbar {
+        height: 54px; padding: 0 14px; background: rgba(253, 251, 247, 0.94); backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(28, 25, 23, 0.1); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; z-index: 40;
+      }
+      .topbar-group { display: flex; align-items: center; gap: 6px; }
+      .top-btn {
+        display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 10px;
+        border: 1px solid rgba(28, 25, 23, 0.12); background: #ffffff; color: #1c1917; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      }
+      .top-btn:hover { background: #f5f0e6; }
+      .top-btn.dark { background: #1c1917; color: #fdfbf7; border-color: #1c1917; }
+
+      .spread-viewport {
+        flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+        padding: 14px 18px; position: relative; overflow: hidden;
+      }
+      #book-cover-frame {
+        position: relative; width: 100%; max-width: 1180px; height: 100%; max-height: 760px;
+        background: #2f4538; border-radius: 20px; padding: 12px;
+        box-shadow: 0 24px 60px rgba(28, 25, 23, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+        display: flex; transition: transform 0.35s ease;
+      }
+      #book-cover-frame.flipping-next { transform: perspective(1600px) rotateY(-6deg) scale(0.99); }
+      #book-cover-frame.flipping-prev { transform: perspective(1600px) rotateY(6deg) scale(0.99); }
+
+      #workspace-ribbon {
+        position: absolute; top: -4px; left: 50%; transform: translateX(14px); width: 22px; height: 44px;
+        background: #b84a39; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+        z-index: 35; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25); pointer-events: none;
+      }
+      .pages-spread {
+        position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; border-radius: 13px;
+        overflow: hidden; background: #fcf9f2; box-shadow: inset 0 0 24px rgba(28, 25, 23, 0.06);
+      }
+      .pages-spread::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 36px; transform: translateX(-50%);
+        background: linear-gradient(90deg, rgba(28,25,23,0) 0%, rgba(28,25,23,0.08) 42%, rgba(28,25,23,0.18) 50%, rgba(28,25,23,0.08) 58%, rgba(28,25,23,0) 100%);
+        pointer-events: none; z-index: 25;
+      }
+
+      .journal-page {
+        position: relative; display: flex; flex-direction: column; padding: 22px 26px 18px;
+        overflow: hidden; background: #fcf9f2; color: #1c1917;
+      }
+      .journal-page.left-page { border-right: 1px solid rgba(28, 25, 23, 0.08); }
+      .template-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+
+      .page-header-row {
+        position: relative; z-index: 5; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+        padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid rgba(28, 25, 23, 0.12);
+      }
+      .page-title-input {
+        flex: 1; min-width: 0; border: none; background: transparent;
+        font-family: 'Playfair Display', Georgia, serif; font-size: 18px; font-weight: 700; color: inherit; outline: none;
+      }
+      .page-meta-label { font-size: 11px; font-weight: 500; opacity: 0.65; white-space: nowrap; }
+
+      .page-editor {
+        position: relative; z-index: 6; flex: 1; min-height: 0; overflow-y: auto; outline: none;
+        font-size: 15px; line-height: 28px; padding: 0 2px 28px 18px; word-wrap: break-word;
+      }
+      .page-editor p, .page-editor div, .page-editor li { margin: 0; line-height: 28px; }
+      .page-editor ul { margin: 0; padding-left: 18px; }
+
+      .drawing-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; touch-action: none; }
+      .drawing-canvas.active-draw { pointer-events: auto; cursor: crosshair; }
+      .stickers-layer { position: absolute; inset: 0; z-index: 14; pointer-events: none; }
+
+      .journal-item { position: absolute; pointer-events: auto; cursor: grab; user-select: none; }
+      .journal-item:active { cursor: grabbing; }
+      .journal-item.selected { outline: 1.5px dashed rgba(28, 25, 23, 0.45); outline-offset: 4px; }
+      .item-controls {
+        position: absolute; top: -28px; right: 0; display: none; gap: 4px;
+        background: #1c1917; padding: 3px 6px; border-radius: 8px; z-index: 30;
+      }
+      .journal-item.selected .item-controls { display: flex; }
+      .item-ctrl-btn { border: none; background: transparent; color: #fdfbf7; font-size: 11px; font-weight: 700; cursor: pointer; padding: 1px 4px; }
+
+      .sticky-note-box {
+        width: 175px; min-height: 120px; padding: 14px 12px 12px; background: #fef08a; color: #1c1917;
+        border-radius: 4px 4px 14px 4px; box-shadow: 0 8px 20px rgba(28, 25, 23, 0.16);
+        font-family: 'Caveat', cursive; font-size: 18px; line-height: 1.25;
+      }
+      .sticky-note-box::before {
+        content: ''; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+        width: 44px; height: 14px; background: rgba(255, 255, 255, 0.55); border-radius: 2px;
+      }
+      .sticky-editable { outline: none; min-height: 86px; }
+
+      .callout-box {
+        width: 215px; padding: 11px 13px; background: rgba(255, 255, 255, 0.92); border-left: 3.5px solid #b45309;
+        border-radius: 8px; box-shadow: 0 6px 16px rgba(28, 25, 23, 0.1);
+        font-family: 'Cormorant Garamond', Georgia, serif; font-size: 15px; line-height: 1.35; color: #1c1917;
+      }
+      .checklist-box {
+        width: 205px; padding: 10px 12px; background: rgba(255, 255, 255, 0.92);
+        border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 12px;
+        box-shadow: 0 6px 16px rgba(28, 25, 23, 0.08); font-size: 12.5px; color: #1c1917;
+      }
+      .chk-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+      .chk-row:last-child { margin-bottom: 0; }
+      .chk-row span[contenteditable] { outline: none; flex: 1; }
+      .chk-row.done span[contenteditable] { text-decoration: line-through; opacity: 0.55; }
+
+      .washi-strip {
+        width: 116px; height: 24px; opacity: 0.86; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        clip-path: polygon(3% 0%, 97% 2%, 100% 50%, 96% 98%, 2% 96%, 0% 48%);
+      }
+      .page-footer-row {
+        position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+        padding-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; opacity: 0.55;
+      }
+      .page-brand-watermark {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-style: italic;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        opacity: 0.42;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .corner-curl {
+        position: absolute; bottom: 0; width: 54px; height: 54px; z-index: 28; cursor: pointer;
+        transition: width 0.22s ease, height 0.22s ease;
+      }
+      .corner-curl.right-curl {
+        right: 0; background: linear-gradient(315deg, rgba(28,25,23,0.14) 0%, rgba(255,255,255,0.92) 48%, transparent 50%);
+        border-top-left-radius: 12px;
+      }
+      .corner-curl.left-curl {
+        left: 0; background: linear-gradient(45deg, rgba(28,25,23,0.14) 0%, rgba(255,255,255,0.92) 48%, transparent 50%);
+        border-top-right-radius: 12px;
+      }
+      .corner-curl:hover, .corner-curl.peeled { width: 78px; height: 78px; }
+
+      .workspace-dock {
+        min-height: 60px; padding: 8px 14px; background: rgba(253, 251, 247, 0.96); backdrop-filter: blur(14px);
+        border-top: 1px solid rgba(28, 25, 23, 0.1); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; z-index: 40;
+      }
+      .dock-btn {
+        display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 11px;
+        border: 1px solid rgba(28, 25, 23, 0.12); background: #ffffff; color: #1c1917; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      }
+      .dock-btn:hover { background: #f5f0e6; }
+      .dock-btn.active { background: #1c1917; color: #fdfbf7; border-color: #1c1917; }
+      .dock-divider { width: 1px; height: 24px; background: rgba(28, 25, 23, 0.12); }
+
+      .floating-popover {
+        position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); width: min(440px, 94vw);
+        background: #fdfbf7; border: 1px solid rgba(28, 25, 23, 0.14); border-radius: 18px; padding: 16px;
+        box-shadow: 0 20px 50px rgba(28, 25, 23, 0.24); z-index: 60; display: none;
+      }
+      .floating-popover.open { display: block; }
+
+      @media (max-width: 768px) {
+        .hide-mobile { display: none !important; }
+        .pages-spread { grid-template-columns: 1fr; }
+        .pages-spread::after { display: none; }
+        .journal-page.right-page { display: none; }
+        .journal-page.right-page.mobile-show { display: flex; }
+        .journal-page.left-page.mobile-hide { display: none; }
+      }
+
+      /* 3. GOOGLE DRIVE CLOUD SYNC UI */
+      .gdrive-studio-btn {
+        position: absolute; top: 18px; right: 22px; z-index: 25; display: inline-flex; align-items: center; gap: 8px;
+        padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(28, 25, 23, 0.12);
+        background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(12px); color: #1c1917; font-size: 12.5px; font-weight: 600;
+        cursor: pointer; box-shadow: 0 4px 16px rgba(28, 25, 23, 0.08);
+      }
+      .gdrive-workspace-btn {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+        border: 1px solid rgba(28, 25, 23, 0.12); background: rgba(255, 255, 255, 0.85); color: #1c1917; font-size: 12px; font-weight: 600; cursor: pointer;
+      }
+      .gdrive-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a29e; flex-shrink: 0; }
+      .gdrive-status-dot.connected { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+      .gdrive-status-dot.syncing { background: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22); }
+      .gdrive-status-dot.error { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
+
+      .gdrive-modal-overlay {
+        position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center;
+        padding: 16px; background: rgba(20, 18, 16, 0.56); backdrop-filter: blur(6px);
+      }
+      .gdrive-modal-overlay.open { display: flex; }
+      .gdrive-modal-card {
+        width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; background: #fdfbf7; color: #1c1917;
+        border-radius: 22px; border: 1px solid rgba(28, 25, 23, 0.12); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); padding: 24px;
+      }
+      .gdrive-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+      .gdrive-modal-title { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .gdrive-modal-sub { margin: 4px 0 0; font-size: 13px; color: #57534e; line-height: 1.45; }
+      .gdrive-close-btn {
+        width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(28, 25, 23, 0.1);
+        background: #f5f0e6; color: #44403c; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      }
+      .gdrive-info-box { background: #f5f0e6; border: 1px solid rgba(28, 25, 23, 0.08); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+      .gdrive-info-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+      .gdrive-info-row:last-child { margin-bottom: 0; }
+      .gdrive-badge { padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #e7e5e4; color: #44403c; }
+      .gdrive-badge.connected { background: #dcfce7; color: #166534; }
+      .gdrive-badge.syncing { background: #fef3c7; color: #92400e; }
+      .gdrive-badge.error { background: #fee2e2; color: #991b1b; }
+      .gdrive-banner {
+        display: none; padding: 11px 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.45; margin-bottom: 14px;
+        background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
+      }
+      .gdrive-banner.visible { display: block; }
+      .gdrive-banner.success { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+      .gdrive-banner.danger { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+      .gdrive-conflict-box { display: none; padding: 14px; border-radius: 14px; background: #eff6ff; border: 1px solid #93c5fd; margin-bottom: 16px; }
+      .gdrive-conflict-box.visible { display: block; }
+      .gdrive-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .gdrive-primary-btn {
+        flex: 1; min-width: 150px; padding: 11px 16px; border-radius: 12px; border: none; background: #1c1917; color: #fdfbf7;
+        font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      }
+      .gdrive-secondary-btn {
+        padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(28, 25, 23, 0.16); background: #ffffff; color: #1c1917;
+        font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .gdrive-field-group { border-top: 1px solid rgba(28, 25, 23, 0.1); padding-top: 14px; margin-top: 6px; }
+      .gdrive-label { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #57534e; margin-bottom: 6px; }
+      .gdrive-input-row { display: flex; gap: 8px; }
+      .gdrive-input {
+        flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(28, 25, 23, 0.18);
+        background: #ffffff; color: #1c1917; font-size: 12.5px; font-family: ui-monospace, monospace;
+      }
+      .gdrive-details { margin-top: 14px; background: #f5f0e6; border-radius: 12px; padding: 10px 14px; font-size: 12.5px; color: #44403c; }
+      .gdrive-details summary { font-weight: 600; cursor: pointer; color: #1c1917; }
+      .gdrive-details ol { margin: 8px 0 0; padding-left: 18px; line-height: 1.55; }
+    </style>
+  </head>
+  <body>
+    <!-- 1. 3D COVER STUDIO -->
+    <section id="studio-view" style="background: radial-gradient(circle at 36% 44%, rgb(250, 246, 238) 0%, rgb(235, 225, 207) 62%, rgb(222, 209, 187) 100%);" class="hidden-studio">
+      <div class="studio-stage">
+        <div class="studio-top-badge">
+          <span class="dot"></span>
+          <span>3D Study Journal Studio</span>
+        </div>
+        <div class="studio-hint-pill hide-mobile">Drag to rotate 360° • Scroll to zoom</div>
+        <button type="button" id="studio-gdrive-btn" class="gdrive-studio-btn">
+          <span id="studio-gdrive-dot" class="gdrive-status-dot"></span>
+          <span id="studio-gdrive-label">☁️ Drive Sync</span>
+        </button>
+        <div id="studio-canvas-container"><canvas style="width: 100%; height: 100%; display: block;" width="1528" height="891"></canvas></div>
+        <button type="button" id="btn-open-journal" class="open-journal-cta">
+          <span>📖 Open Journal</span>
+          <span>→</span>
+        </button>
+      </div>
+
+      <aside class="studio-sidebar">
+        <div>
+          <h1 class="sidebar-heading">Customize Your Journal</h1>
+          <p class="sidebar-sub">Craft your bespoke 3D cover before opening</p>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="input-cover-title">Cover Title</label>
+          <input type="text" id="input-cover-title" class="studio-input" maxlength="28" value="SCRIPTURE &amp; STUDY">
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="input-cover-subtitle">Subtitle / Inscription</label>
+          <input type="text" id="input-cover-subtitle" class="studio-input" maxlength="38" value="Inductive Notes &amp; Reflections">
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Cover Color</span>
+          <div class="swatch-row" id="cover-color-swatches">
+            <button type="button" class="swatch-btn active" data-color="#2f4538" style="background:#2f4538;" title="Forest Pine"></button>
+            <button type="button" class="swatch-btn" data-color="#6b3428" style="background:#6b3428;" title="Terracotta Clay"></button>
+            <button type="button" class="swatch-btn" data-color="#24344d" style="background:#24344d;" title="Midnight Navy"></button>
+            <button type="button" class="swatch-btn" data-color="#5c4838" style="background:#5c4838;" title="Saddle Espresso"></button>
+            <button type="button" class="swatch-btn" data-color="#8c6d62" style="background:#8c6d62;" title="Dusty Rose Clay"></button>
+            <button type="button" class="swatch-btn" data-color="#1e1e1e" style="background:#1e1e1e;" title="Obsidian Noir"></button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Cover Material</span>
+          <div class="chip-grid" id="material-chips">
+            <button type="button" class="chip-btn active" data-mat="leather">Fine Leather</button>
+            <button type="button" class="chip-btn" data-mat="linen">Woven Linen</button>
+            <button type="button" class="chip-btn" data-mat="velvet">Velvet Matte</button>
+            <button type="button" class="chip-btn" data-mat="kraft">Artisan Kraft</button>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="control-group">
+            <label class="control-label" for="select-foil">Foil Stamping</label>
+            <select id="select-foil" class="studio-select">
+              <option value="#dfc07c" selected="">Antique Gold</option>
+              <option value="#e2e8f0">Sterling Silver</option>
+              <option value="#e5a99c">Rose Gold</option>
+              <option value="#1c1917">Blind Deboss</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label class="control-label" for="select-emblem">Cover Emblem</label>
+            <select id="select-emblem" class="studio-select">
+              <option value="olive" selected="">Olive Branch</option>
+              <option value="cross">Minimal Cross</option>
+              <option value="sun">Celestial Sun</option>
+              <option value="compass">North Star</option>
+              <option value="botanical">Wildflower</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="control-group">
+            <label class="control-label" for="select-edge">Page Edges</label>
+            <select id="select-edge" class="studio-select">
+              <option value="#efe7d6" selected="">Natural Cream</option>
+              <option value="#d8b979">Gilded Gold</option>
+              <option value="#b84a39">Sprayed Terracotta</option>
+              <option value="#4f6d5a">Botanical Sage</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label class="control-label" for="select-ribbon">Ribbon Color</label>
+            <select id="select-ribbon" class="studio-select">
+              <option value="#b84a39" selected="">Terracotta</option>
+              <option value="#d4af37">Champagne Gold</option>
+              <option value="#2f4538">Forest Green</option>
+              <option value="#1e293b">Midnight Ink</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <span>Elastic Closure Strap</span>
+          <input type="checkbox" id="toggle-elastic" checked="">
+        </label>
+
+        <div class="control-group">
+          <span class="control-label">Desk Ambience</span>
+          <div class="chip-grid" id="desk-chips">
+            <button type="button" class="chip-btn active" data-desk="warm">Warm Ivory</button>
+            <button type="button" class="chip-btn" data-desk="matcha">Soft Matcha</button>
+            <button type="button" class="chip-btn" data-desk="blush">Morning Blush</button>
+            <button type="button" class="chip-btn" data-desk="night">Evening Study</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 2. FULLSCREEN JOURNAL WORKSPACE -->
+    <main id="journal-workspace" class="active-workspace">
+      <header class="workspace-topbar">
+        <div class="topbar-group">
+          <button type="button" id="btn-back-3d" class="top-btn dark">← 3D Cover</button>
+          <button type="button" id="btn-toc" class="top-btn" title="Spread Table of Contents">
+            <span id="spread-counter-label">Spread 4 / 7</span>
+          </button>
+          <button type="button" id="btn-mobile-side" class="top-btn" style="display:none;">Flip L/R</button>
+        </div>
+
+        <div class="topbar-group">
+          <button type="button" id="workspace-gdrive-btn" class="gdrive-workspace-btn">
+            <span id="workspace-gdrive-dot" class="gdrive-status-dot"></span>
+            <span id="workspace-gdrive-label">☁️ Drive Sync</span>
+          </button>
+          <button type="button" id="btn-pomodoro" class="top-btn hide-mobile">⏱ 25:00</button>
+          <button type="button" id="btn-ambient" class="top-btn hide-mobile">🌿 Ambience</button>
+          <button type="button" id="btn-export-png" class="top-btn">🖼️ PNG</button>
+          <button type="button" id="btn-export-pdf" class="top-btn">📄 PDF</button>
+          <button type="button" id="btn-backup-json" class="top-btn hide-mobile">💾 Backup</button>
+        </div>
+      </header>
+
+      <div class="spread-viewport" id="spread-viewport">
+        <div id="book-cover-frame" style="background: rgb(47, 69, 56);" class="">
+          <div id="workspace-ribbon" style="background: rgb(184, 74, 57);"></div>
+          <div class="pages-spread" id="pages-spread">
+            <article class="journal-page left-page" id="left-page" data-side="left" style="background: rgb(252, 249, 242); color: rgb(28, 25, 23);">
+              <canvas class="template-canvas" id="left-template-canvas" width="578" height="725"></canvas>
+              <div class="page-header-row">
+                <input type="text" class="page-title-input" id="left-title" placeholder="Page Title...">
+                <span class="page-meta-label" id="left-date">Mon – Thu</span>
+              </div>
+              <div class="page-editor" id="left-editor" contenteditable="true" spellcheck="true"><p><strong>MON:</strong> Psalm 1 — Delighting in the Word day &amp; night.</p><p><strong>TUE:</strong> Proverbs 3:5–6 — Trusting with whole heart.</p><p><strong>WED:</strong> Isaiah 40:31 — Renewed strength on wings.</p><p><strong>THU:</strong> John 15:4–5 — Abiding in the True Vine.</p><p><br></p></div>
+              <canvas class="drawing-canvas" id="left-draw-canvas" width="578" height="725"></canvas>
+              <div class="stickers-layer" id="left-stickers"><div class="journal-item" style="left: 400px; top: 310px; transform: rotate(-4deg) scale(1);"><div class="item-controls"><button type="button" class="item-ctrl-btn" data-act="rotL">↺</button><button type="button" class="item-ctrl-btn" data-act="rotR">↻</button><button type="button" class="item-ctrl-btn" data-act="del">✕</button></div><div style="font-size: 34px; line-height: 1;">🕯️</div></div></div>
+              <div class="page-footer-row">
+                <span id="left-page-num">07</span>
+                <span id="left-template-name">WEEKLY</span>
+              </div>
+              <div class="corner-curl left-curl" id="curl-prev" title="Flip to Previous Spread"></div>
+            </article>
+
+            <article class="journal-page right-page" id="right-page" data-side="right" style="background: rgb(252, 249, 242); color: rgb(28, 25, 23);">
+              <canvas class="template-canvas" id="right-template-canvas" width="578" height="725"></canvas>
+              <div class="page-header-row">
+                <input type="text" class="page-title-input" id="right-title" placeholder="Reflections &amp; Notes...">
+                <span class="page-meta-label" id="right-date">Saved ✓</span>
+              </div>
+              <div class="page-editor" id="right-editor" contenteditable="true" spellcheck="true"><p><strong>FRI:</strong> Philippians 4:6–7 — Peace guarding heart &amp; mind.</p><p><strong>SAT:</strong> Sabbath rest, gratitude list &amp; intercession.</p><p><strong>SUN:</strong> Sermon notes &amp; community fellowship.</p></div>
+              <canvas class="drawing-canvas" id="right-draw-canvas" width="578" height="725"></canvas>
+              <div class="stickers-layer" id="right-stickers"><div class="journal-item" style="left: 240px; top: 235px; transform: rotate(2deg) scale(1);"><div class="item-controls"><button type="button" class="item-ctrl-btn" data-act="rotL">↺</button><button type="button" class="item-ctrl-btn" data-act="rotR">↻</button><button type="button" class="item-ctrl-btn" data-act="del">✕</button></div><div class="sticky-note-box"><div class="sticky-editable" contenteditable="true">Gratitude Highlight:<br>Thankful for quiet morning study hours ☕📖</div></div></div></div>
+              <div class="page-footer-row">
+                <span id="right-template-name">WEEKLY</span>
+                <span id="right-page-num">08</span>
+              </div>
+              <div class="corner-curl right-curl" id="curl-next" title="Flip to Next Spread"></div>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <footer class="workspace-dock">
+        <button type="button" class="dock-btn active" data-tool="text">✍️ Type</button>
+        <button type="button" class="dock-btn" data-tool="pen">🖋️ Pen</button>
+        <button type="button" class="dock-btn" data-tool="pencil">✏️ Pencil</button>
+        <button type="button" class="dock-btn" data-tool="highlighter">🖍️ Highlight</button>
+        <button type="button" class="dock-btn" data-tool="eraser">🧽 Eraser</button>
+
+        <div class="dock-divider"></div>
+
+        <input type="color" id="ink-color-picker" value="#1c1917" title="Ink Color" style="width:28px;height:28px;border:none;background:none;cursor:pointer;">
+        <button type="button" id="btn-text-highlight" class="dock-btn">✨ Text Marker</button>
+        <button type="button" id="btn-undo-draw" class="dock-btn">↩️</button>
+
+        <div class="dock-divider"></div>
+
+        <button type="button" id="btn-open-stickers" class="dock-btn">📌 Stickers &amp; Notes</button>
+        <button type="button" id="btn-open-paper" class="dock-btn">📄 Paper Style</button>
+        <button type="button" id="btn-new-spread" class="dock-btn">➕ New Spread</button>
+      </footer>
+    </main>
+
+    <!-- Popovers & Modals -->
+    <div id="popover-stickers" class="floating-popover">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:14px;">Add Stickers, Tape &amp; Study Widgets</strong>
+        <button type="button" class="top-btn" onclick="closeAllPopovers()">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+        <button type="button" class="chip-btn" onclick="addStickyNote()">📝 Sticky Note</button>
+        <button type="button" class="chip-btn" onclick="addScriptureCallout()">📜 Verse Callout</button>
+        <button type="button" class="chip-btn" onclick="addChecklistWidget()">☑️ Checklist</button>
+        <button type="button" class="chip-btn" onclick="addWashiTape('sage')">🎀 Sage Tape</button>
+        <button type="button" class="chip-btn" onclick="addWashiTape('gold')">✨ Gold Tape</button>
+        <button type="button" class="chip-btn" onclick="addWashiTape('rose')">🌸 Rose Tape</button>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#57534e;margin-bottom:6px;">AESTHETIC STICKERS &amp; EMOJIS</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:22px;">
+        <button type="button" class="top-btn" onclick="addEmojiSticker('🌿')">🌿</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('✝️')">✝️</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('🕊️')">🕊️</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('📖')">📖</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('🕯️')">🕯️</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('✨')">✨</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('☕')">☕</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('🌾')">🌾</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('💛')">💛</button>
+        <button type="button" class="top-btn" onclick="addEmojiSticker('📌')">📌</button>
+      </div>
+    </div>
+
+    <div id="popover-paper" class="floating-popover">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:14px;">Paper Layout &amp; Stock Tint</strong>
+        <button type="button" class="top-btn" onclick="closeAllPopovers()">✕</button>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#57534e;margin-bottom:6px;">PAGE LAYOUT</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px;">
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('lined')">Lined</button>
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('dot')">Dot Grid</button>
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('grid')">Square Grid</button>
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('cornell')">Cornell Study</button>
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('weekly')">Weekly Plan</button>
+        <button type="button" class="chip-btn" onclick="setSpreadTemplate('blank')">Blank</button>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#57534e;margin-bottom:6px;">PAPER TINT</div>
+      <div class="swatch-row">
+        <button type="button" class="swatch-btn" style="background:#fcf9f2;" onclick="setSpreadPaperColor('#fcf9f2','#1c1917')" title="Warm Ivory"></button>
+        <button type="button" class="swatch-btn" style="background:#ffffff;" onclick="setSpreadPaperColor('#ffffff','#1c1917')" title="Pure White"></button>
+        <button type="button" class="swatch-btn" style="background:#f7f1e3;" onclick="setSpreadPaperColor('#f7f1e3','#292524')" title="Soft Cream"></button>
+        <button type="button" class="swatch-btn" style="background:#edf3ed;" onclick="setSpreadPaperColor('#edf3ed','#1c2b22')" title="Pale Sage"></button>
+        <button type="button" class="swatch-btn" style="background:#232220;" onclick="setSpreadPaperColor('#232220','#f5f0e6')" title="Night Charcoal"></button>
+      </div>
+    </div>
+
+    <div id="popover-toc" class="floating-popover">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:14px;">Journal Index &amp; Spreads</strong>
+        <button type="button" class="top-btn" onclick="closeAllPopovers()">✕</button>
+      </div>
+      <div id="toc-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+    </div>
+
+    <div id="pdf-modal" class="gdrive-modal-overlay">
+      <div class="gdrive-modal-card" style="max-width:420px;">
+        <div class="gdrive-modal-header">
+          <div>
+            <h3 class="gdrive-modal-title">📄 Export Journal to PDF</h3>
+            <p class="gdrive-modal-sub">Generate a high-resolution printable PDF directly in your browser.</p>
+          </div>
+          <button type="button" class="gdrive-close-btn" onclick="document.getElementById('pdf-modal').classList.remove('open')">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button type="button" class="gdrive-primary-btn" onclick="exportSpreadOrBookPDF(false)">📄 Download Current Spread (1-Page PDF)</button>
+          <button type="button" class="gdrive-secondary-btn" onclick="exportSpreadOrBookPDF(true)">📚 Download Entire Journal (Multi-Page PDF)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOOGLE DRIVE CLOUD SYNC MODAL -->
+    <div id="gdrive-modal" class="gdrive-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="gdrive-modal-heading">
+      <div class="gdrive-modal-card">
+        <div class="gdrive-modal-header">
+          <div>
+            <h3 id="gdrive-modal-heading" class="gdrive-modal-title">☁️ Google Drive Cloud Sync</h3>
+            <p class="gdrive-modal-sub">Save and sync your study journal privately in your own Google Drive (15 GB free, no time limit).</p>
+          </div>
+          <button type="button" id="gdrive-close-btn" class="gdrive-close-btn">✕</button>
+        </div>
+        <div id="gdrive-banner" class="gdrive-banner"></div>
+        <div id="gdrive-conflict-box" class="gdrive-conflict-box">
+          <div style="font-weight:700;font-size:13px;color:#1e3a8a;margin-bottom:4px;">Existing Cloud Journal Found</div>
+          <div id="gdrive-conflict-desc" style="font-size:12.5px;color:#1e40af;margin-bottom:10px;">
+            We found a saved journal in your Google Drive. Load it onto this device or update the cloud with your current journal?
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="gdrive-pull-confirm-btn" class="gdrive-primary-btn" style="background:#1d4ed8;padding:8px 12px;font-size:12.5px;">⬇ Load Cloud Journal</button>
+            <button type="button" id="gdrive-push-confirm-btn" class="gdrive-secondary-btn" style="padding:8px 12px;font-size:12.5px;">⬆ Keep Local &amp; Update Cloud</button>
+          </div>
+        </div>
+        <div class="gdrive-info-box">
+          <div class="gdrive-info-row">
+            <span style="color:#57534e;">Connection Status</span>
+            <span id="gdrive-modal-badge" class="gdrive-badge">Not Connected</span>
+          </div>
+          <div class="gdrive-info-row">
+            <span style="color:#57534e;">Cloud Backup File</span>
+            <span style="font-weight:600;font-family:ui-monospace,monospace;font-size:12px;">FaithReflects-3D-Study-Journal.json</span>
+          </div>
+          <div class="gdrive-info-row">
+            <span style="color:#57534e;">Last Cloud Sync</span>
+            <span id="gdrive-last-sync-text" style="font-weight:600;">Never</span>
+          </div>
+        </div>
+        <div class="gdrive-btn-row">
+          <button type="button" id="gdrive-connect-btn" class="gdrive-primary-btn" style="display: inline-flex;"><span>Connect Google Drive</span></button>
+          <button type="button" id="gdrive-sync-now-btn" class="gdrive-secondary-btn" style="display:none;"><span>↻ Sync Now</span></button>
+          <button type="button" id="gdrive-restore-btn" class="gdrive-secondary-btn" style="display:none;"><span>⬇ Restore from Drive</span></button>
+          <button type="button" id="gdrive-disconnect-btn" class="gdrive-secondary-btn" style="display:none;color:#b91c1c;"><span>Disconnect</span></button>
+        </div>
+        <div class="gdrive-field-group">
+          <label class="gdrive-label" for="gdrive-client-id-input">Google OAuth 2.0 Client ID (Web Application)</label>
+          <div class="gdrive-input-row">
+            <input type="text" id="gdrive-client-id-input" class="gdrive-input" placeholder="1234567890-abcxyz.apps.googleusercontent.com">
+            <button type="button" id="gdrive-save-client-btn" class="gdrive-secondary-btn" style="padding:8px 12px;">Save ID</button>
+          </div>
+        </div>
+        <details class="gdrive-details">
+          <summary>Seller &amp; Buyer Setup Guide (100% Free Forever)</summary>
+          <ol>
+            <li>Host this single HTML file on any free HTTPS host (<strong>Cloudflare Pages</strong>, <strong>GitHub Pages</strong>, or <strong>Netlify</strong>).</li>
+            <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;font-weight:600;">Google Cloud Console</a>, create a free project, and enable the <strong>Google Drive API</strong>.</li>
+            <li>Create an <strong>OAuth 2.0 Client ID (Web application)</strong>, add your site URL to <em>Authorized JavaScript origins</em>, and paste the Client ID above.</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+
+    <script>
+      /* =======================================================================
+         1. STATE & INDEXEDDB PERSISTENCE
+         ======================================================================= */
+      var STORAGE_KEY = 'faithreflects_3d_study_journal_v4';
+
+      function cloneDeep(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function shadeHex(hex, factor) {
+        var clean = (hex || '#2f4538').replace('#', '');
+        if (clean.length === 3) clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+        var num = parseInt(clean, 16);
+        var r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
+        var g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
+        var b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+
+      function createDefaultSpreads() {
+        return [
+          {
+            id: 'spread-psalm23',
+            template: 'lined',
+            paperBg: '#fcf9f2',
+            inkColor: '#1c1917',
+            left: {
+              title: 'Psalm 23 — The Shepherd’s Care',
+              date: 'Inductive Study • 01',
+              html:
+                '<p><strong>1. Observation (v. 1–3):</strong> <span style="background:#fef08a;padding:1px 3px;border-radius:3px;">“The LORD is my shepherd; I shall not want.”</span></p>' +
+                '<p>• <em>Yahweh-Rohi</em> — Personal covenant care beside still waters (<em>menuchot</em>).</p>' +
+                '<p>• He restores my soul (<em>nephesh</em>) and leads in paths of righteousness.</p>' +
+                '<p><strong>2. Valley of Shadow (v. 4):</strong> <span style="background:#dcfce7;padding:1px 3px;border-radius:3px;">“for You are with me.”</span></p>',
+              strokes: [
+                { tool: 'pen', color: '#2f4538', size: 2.2, points: [{ x: 0.72, y: 0.84 }, { x: 0.77, y: 0.79 }, { x: 0.83, y: 0.74 }, { x: 0.88, y: 0.70 }] },
+                { tool: 'pen', color: '#4f6d5a', size: 1.8, points: [{ x: 0.76, y: 0.80 }, { x: 0.74, y: 0.75 }, { x: 0.78, y: 0.77 }, { x: 0.81, y: 0.76 }, { x: 0.85, y: 0.78 }, { x: 0.83, y: 0.74 }] }
+              ],
+              items: [
+                { id: 'it-1', type: 'washi', variant: 'sage', x: 34, y: 12, rot: -4, scale: 1 },
+                { id: 'it-2', type: 'emoji', text: '🌿', x: 405, y: 315, rot: 8, scale: 1 }
+              ]
+            },
+            right: {
+              title: 'Table in the Presence & Reflection',
+              date: 'Hebrew Word Notes',
+              html:
+                '<p><strong>3. The Host’s Table (v. 5–6):</strong> Shift in metaphor from Shepherd to Royal Host.</p>' +
+                '<p>• Anointing with oil — honor, refreshment, and healing joy.</p>' +
+                '<p>• <span style="background:#fef08a;padding:1px 3px;border-radius:3px;">“Surely goodness and mercy (<em>hesed</em>) shall follow me all the days of my life.”</span></p>',
+              strokes: [],
+              items: [
+                { id: 'it-3', type: 'sticky', x: 245, y: 230, rot: 2.5, scale: 1, text: 'Hebrew Key Word:\nHesed (חֶסֶד) = steadfast covenant love!' },
+                { id: 'it-4', type: 'callout', x: 28, y: 245, rot: -1, scale: 1, text: '“And I shall dwell in the house of the LORD forever.” — Psalm 23:6' }
+              ]
+            }
+          },
+          {
+            id: 'spread-beatitudes',
+            template: 'cornell',
+            paperBg: '#f7f1e3',
+            inkColor: '#292524',
+            left: {
+              title: 'Matthew 5:1–12 — The Beatitudes',
+              date: 'Sermon on the Mount',
+              html:
+                '<p><strong>Kingdom Paradoxes:</strong> True blessedness (<em>makarios</em>).</p>' +
+                '<p>• <strong>Poor in spirit (v. 3):</strong> Theirs is the Kingdom of Heaven.</p>' +
+                '<p>• <strong>Those who mourn (v. 4):</strong> They shall be comforted.</p>' +
+                '<p>• <strong>The meek (v. 5):</strong> They shall inherit the earth.</p>',
+              strokes: [],
+              items: [
+                { id: 'it-5', type: 'washi', variant: 'gold', x: 280, y: 14, rot: 3, scale: 1 },
+                { id: 'it-6', type: 'emoji', text: '🕊️', x: 400, y: 295, rot: -6, scale: 1 }
+              ]
+            },
+            right: {
+              title: 'Application & Study Action Steps',
+              date: 'Cornell Summary',
+              html:
+                '<p><strong>Merciful, Pure in Heart, Peacemakers (v. 7–9):</strong></p>' +
+                '<p>Kingdom character flows inward-outward before public witness.</p>',
+              strokes: [
+                { tool: 'pen', color: '#6b3428', size: 2.4, points: [{ x: 0.78, y: 0.72 }, { x: 0.78, y: 0.88 }] },
+                { tool: 'pen', color: '#6b3428', size: 2.4, points: [{ x: 0.73, y: 0.77 }, { x: 0.83, y: 0.77 }] }
+              ],
+              items: [
+                {
+                  id: 'it-7',
+                  type: 'checklist',
+                  x: 32,
+                  y: 165,
+                  rot: 0,
+                  scale: 1,
+                  tasks: [
+                    { text: 'Memorize Matthew 5:3–8', done: true },
+                    { text: 'Compare Luke 6:20–23', done: true },
+                    { text: 'Journal prayer of humility', done: false }
+                  ]
+                },
+                { id: 'it-8', type: 'sticky', x: 255, y: 175, rot: -3, scale: 1, text: 'Summary:\nCitizens of Heaven live upside-down grace!' }
+              ]
+            }
+          },
+          {
+            id: 'spread-romans8',
+            template: 'dot',
+            paperBg: '#edf3ed',
+            inkColor: '#1c2b22',
+            left: {
+              title: 'Romans 8 — Life in the Spirit',
+              date: 'Theology Mind Map',
+              html:
+                '<p><strong>No Condemnation (v. 1):</strong> Freed by the Spirit of life in Christ Jesus.</p>' +
+                '<p>• <strong>Adoption (v. 15):</strong> Spirit of sonship crying <em>“Abba! Father!”</em></p>' +
+                '<p>• <strong>Creation Groaning (v. 22):</strong> Eager longing for redemption.</p>',
+              strokes: [
+                { tool: 'highlighter', color: '#fef08a', size: 12, points: [{ x: 0.14, y: 0.24 }, { x: 0.56, y: 0.24 }] }
+              ],
+              items: [
+                { id: 'it-9', type: 'callout', x: 32, y: 235, rot: 0, scale: 1, text: '“And we know that for those who love God all things work together for good...” — Romans 8:28' }
+              ]
+            },
+            right: {
+              title: 'More Than Conquerors (v. 31–39)',
+              date: 'Unbreakable Love',
+              html:
+                '<p><strong>Five Unanswerable Questions:</strong></p>' +
+                '<p>1. If God is for us, who can be against us?</p>' +
+                '<p>2. Who shall separate us from the love of Christ?</p>' +
+                '<p><span style="background:#fef08a;padding:1px 3px;border-radius:3px;">Neither death nor life... can separate us!</span></p>',
+              strokes: [],
+              items: [
+                { id: 'it-10', type: 'washi', variant: 'rose', x: 265, y: 16, rot: 4, scale: 1 },
+                { id: 'it-11', type: 'emoji', text: '✨', x: 390, y: 295, rot: 5, scale: 1 }
+              ]
+            }
+          },
+          {
+            id: 'spread-weekly',
+            template: 'weekly',
+            paperBg: '#fcf9f2',
+            inkColor: '#1c1917',
+            left: {
+              title: 'Weekly Scripture & Prayer Rhythm',
+              date: 'Mon – Thu',
+              html:
+                '<p><strong>MON:</strong> Psalm 1 — Delighting in the Word day & night.</p>' +
+                '<p><strong>TUE:</strong> Proverbs 3:5–6 — Trusting with whole heart.</p>' +
+                '<p><strong>WED:</strong> Isaiah 40:31 — Renewed strength on wings.</p>' +
+                '<p><strong>THU:</strong> John 15:4–5 — Abiding in the True Vine.</p>',
+              strokes: [],
+              items: [
+                { id: 'it-12', type: 'emoji', text: '🕯️', x: 400, y: 310, rot: -4, scale: 1 }
+              ]
+            },
+            right: {
+              title: 'Weekend & Sabbath Reflection',
+              date: 'Fri – Sun',
+              html:
+                '<p><strong>FRI:</strong> Philippians 4:6–7 — Peace guarding heart & mind.</p>' +
+                '<p><strong>SAT:</strong> Sabbath rest, gratitude list & intercession.</p>' +
+                '<p><strong>SUN:</strong> Sermon notes & community fellowship.</p>',
+              strokes: [],
+              items: [
+                { id: 'it-13', type: 'sticky', x: 240, y: 235, rot: 2, scale: 1, text: 'Gratitude Highlight:\nThankful for quiet morning study hours ☕📖' }
+              ]
+            }
+          },
+          {
+            id: 'spread-john15',
+            template: 'grid',
+            paperBg: '#fcf9f2',
+            inkColor: '#1c1917',
+            left: {
+              title: 'John 15:1–11 — Abiding in the True Vine',
+              date: 'Word Study & Sketch',
+              html:
+                '<p><strong>1. The Metaphor:</strong> Jesus is the True Vine (<em>he ampelos he alethine</em>); the Father is the Vinedresser.</p>' +
+                '<p>• <span style="background:#dcfce7;padding:1px 3px;border-radius:3px;">“Abide in Me, and I in you.”</span> (<em>Meno</em> — mentioned 10x in 11 verses!)</p>' +
+                '<p>• Pruning (<em>kathairo</em>) removes what drains life so fruitfulness multiplies.</p>' +
+                '<p><strong>2. The Result (v. 11):</strong> That Christ’s own joy may remain in us, and our joy be full.</p>',
+              strokes: [
+                { tool: 'pen', color: '#2f4538', size: 2.3, points: [{ x: 0.22, y: 0.88 }, { x: 0.28, y: 0.80 }, { x: 0.36, y: 0.74 }, { x: 0.45, y: 0.69 }] },
+                { tool: 'pen', color: '#4f6d5a', size: 1.9, points: [{ x: 0.31, y: 0.77 }, { x: 0.28, y: 0.71 }, { x: 0.34, y: 0.72 }] },
+                { tool: 'pen', color: '#4f6d5a', size: 1.9, points: [{ x: 0.39, y: 0.72 }, { x: 0.42, y: 0.66 }, { x: 0.46, y: 0.68 }] },
+                { tool: 'highlighter', color: '#fef08a', size: 12, points: [{ x: 0.14, y: 0.32 }, { x: 0.62, y: 0.32 }] }
+              ],
+              items: [
+                { id: 'it-14', type: 'washi', variant: 'sage', x: 26, y: 12, rot: -3, scale: 1 },
+                { id: 'it-15', type: 'emoji', text: '🍇', x: 395, y: 310, rot: 6, scale: 1 }
+              ]
+            },
+            right: {
+              title: 'Fruit of Abiding & Prayer Prompts',
+              date: 'Personal Reflection',
+              html:
+                '<p><strong>Heart Check Questions:</strong></p>' +
+                '<p>• Where am I striving in my own strength rather than abiding?</p>' +
+                '<p>• <span style="background:#fef08a;padding:1px 3px;border-radius:3px;">“Apart from Me you can do nothing.” (v. 5)</span></p>',
+              strokes: [],
+              items: [
+                {
+                  id: 'it-16',
+                  type: 'checklist',
+                  x: 28,
+                  y: 175,
+                  rot: 0,
+                  scale: 1,
+                  tasks: [
+                    { text: 'Read John 15:1–17 in two translations', done: true },
+                    { text: 'Circle every occurrence of “abide”', done: true },
+                    { text: 'Pray for 3 specific fruits of the Spirit', done: false }
+                  ]
+                },
+                { id: 'it-17', type: 'sticky', x: 252, y: 185, rot: 2.5, scale: 1, text: 'Greek Insight:\nMeno (μένω) = to stay, dwell, remain at home in Christ!' },
+                { id: 'it-18', type: 'callout', x: 28, y: 310, rot: -1, scale: 1, text: '“Whoever abides in Me and I in him, he it is that bears much fruit.” — John 15:5' }
+              ]
+            }
+          },
+          {
+            id: 'spread-ephesians6',
+            template: 'cornell',
+            paperBg: '#f7f1e3',
+            inkColor: '#292524',
+            left: {
+              title: 'Ephesians 6:10–18 — The Armor of God',
+              date: 'Character & Doctrine Study',
+              html:
+                '<p><strong>Stand Firm in the Lord:</strong></p>' +
+                '<p>• <strong>Belt of Truth:</strong> Integrity anchored in God’s Word.</p>' +
+                '<p>• <strong>Breastplate of Righteousness:</strong> Guarding the heart in Christ’s merit.</p>' +
+                '<p>• <strong>Gospel of Peace:</strong> Steadfast footing in every storm.</p>' +
+                '<p>• <span style="background:#fef08a;padding:1px 3px;border-radius:3px;"><strong>Shield of Faith & Sword of the Spirit:</strong></span> Quenching arrows with Scripture.</p>',
+              strokes: [
+                { tool: 'pen', color: '#6b3428', size: 2.2, points: [{ x: 0.76, y: 0.70 }, { x: 0.86, y: 0.70 }, { x: 0.86, y: 0.82 }, { x: 0.81, y: 0.89 }, { x: 0.76, y: 0.82 }, { x: 0.76, y: 0.70 }] }
+              ],
+              items: [
+                { id: 'it-19', type: 'washi', variant: 'gold', x: 265, y: 14, rot: 3, scale: 1 },
+                { id: 'it-20', type: 'emoji', text: '🛡️', x: 398, y: 300, rot: -5, scale: 1 }
+              ]
+            },
+            right: {
+              title: 'Intercessory Prayer & Watchfulness',
+              date: 'Prayer Journal',
+              html:
+                '<p><strong>Praying at All Times in the Spirit (v. 18):</strong></p>' +
+                '<p>1. Pray for boldness to proclaim the mystery of the Gospel.</p>' +
+                '<p>2. Keep alert with all perseverance for all the saints.</p>',
+              strokes: [],
+              items: [
+                { id: 'it-21', type: 'callout', x: 30, y: 165, rot: 0, scale: 1, text: '“Be strong in the Lord and in the strength of His might.” — Ephesians 6:10' },
+                { id: 'it-22', type: 'sticky', x: 245, y: 235, rot: -2, scale: 1, text: 'Prayer Focus:\n• Family & Church\n• Wisdom for this week\n• Peace in trials ✨' },
+                { id: 'it-23', type: 'emoji', text: '⚔️', x: 405, y: 145, rot: 8, scale: 1 }
+              ]
+            }
+          }
+        ];
+      }
+
+      var defaultState = {
+        cover: {
+          title: 'SCRIPTURE & STUDY',
+          subtitle: 'Inductive Notes & Reflections',
+          color: '#2f4538',
+          material: 'leather',
+          foilColor: '#dfc07c',
+          emblem: 'olive',
+          pageEdge: '#efe7d6',
+          ribbonColor: '#b84a39',
+          elasticStrap: true,
+          desk: 'warm'
+        },
+        activeSpreadIdx: 0,
+        spreads: createDefaultSpreads()
+      };
+
+      var appState = cloneDeep(defaultState);
+      var dbInstance = null;
+
+      function openJournalDB(callback) {
+        if (!window.indexedDB) {
+          if (callback) callback(null);
+          return;
+        }
+        try {
+          var req = window.indexedDB.open('Atelier3DStudyJournalDB', 1);
+          req.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('state')) {
+              db.createObjectStore('state');
+            }
+          };
+          req.onsuccess = function (e) {
+            dbInstance = e.target.result;
+            if (callback) callback(dbInstance);
+          };
+          req.onerror = function () {
+            if (callback) callback(null);
+          };
+        } catch (err) {
+          if (callback) callback(null);
+        }
+      }
+
+      function saveAppState() {
+        captureCurrentSpreadDOM();
+        if (dbInstance) {
+          try {
+            var tx = dbInstance.transaction(['state'], 'readwrite');
+            tx.objectStore('state').put(cloneDeep(appState), STORAGE_KEY);
+          } catch (e) {}
+        }
+        if (typeof queueGoogleDriveSync === 'function') {
+          queueGoogleDriveSync();
+        }
+        var savedLabel = document.getElementById('right-date');
+        if (savedLabel && document.getElementById('journal-workspace').classList.contains('active-workspace')) {
+          savedLabel.textContent = 'Saved ✓';
+        }
+      }
+
+      function loadInitialState(onReady) {
+        openJournalDB(function (db) {
+          if (!db) {
+            if (onReady) onReady();
+            return;
+          }
+          try {
+            var tx = db.transaction(['state'], 'readonly');
+            var req = tx.objectStore('state').get(STORAGE_KEY);
+            req.onsuccess = function () {
+              if (req.result && req.result.spreads && req.result.spreads.length) {
+                appState = req.result;
+              }
+              if (onReady) onReady();
+            };
+            req.onerror = function () {
+              if (onReady) onReady();
+            };
+          } catch (e) {
+            if (onReady) onReady();
+          }
+        });
+      }
+
+      /* =======================================================================
+         2. 3D COVER STUDIO ENGINE (PERSPECTIVE MESH + CURVED SPINE)
+         ======================================================================= */
+      var studioCanvas = null;
+      var studioCtx = null;
+      var coverTextureCanvas = document.createElement('canvas');
+      var backCoverTextureCanvas = document.createElement('canvas');
+      coverTextureCanvas.width = 640;
+      coverTextureCanvas.height = 880;
+      backCoverTextureCanvas.width = 640;
+      backCoverTextureCanvas.height = 880;
+
+      var currentRotY = -0.34;
+      var currentRotX = 0.09;
+      var targetRotY = -0.34;
+      var targetRotX = 0.09;
+      var currentZoom = 1.0;
+      var targetZoom = 1.0;
+      var currentCoverAngle = 0;
+      var targetCoverAngle = 0;
+      var isDragging3D = false;
+      var dragStartX = 0;
+      var dragStartY = 0;
+      var idleTime = 0;
+
+      function applyDeskTheme(desk) {
+        var studioEl = document.getElementById('studio-view');
+        if (!studioEl) return;
+        var map = {
+          warm: 'radial-gradient(circle at 36% 44%, #faf6ee 0%, #ebe1cf 62%, #ded1bb 100%)',
+          matcha: 'radial-gradient(circle at 36% 44%, #f2f7f1 0%, #dce7da 62%, #c7d7c5 100%)',
+          blush: 'radial-gradient(circle at 36% 44%, #fbf4f3 0%, #eedddb 62%, #dfc6c3 100%)',
+          night: 'radial-gradient(circle at 36% 44%, #2d2b29 0%, #1d1b19 65%, #121110 100%)'
+        };
+        studioEl.style.background = map[desk] || map.warm;
+      }
+
+      function drawCoverMaterialNoise(ctx, w, h, mat, baseColor) {
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, w, h);
+
+        if (mat === 'linen') {
+          ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+          ctx.lineWidth = 1;
+          for (var y = 0; y < h; y += 5) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+          for (var x = 0; x < w; x += 5) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+        } else if (mat === 'leather') {
+          ctx.fillStyle = 'rgba(0,0,0,0.06)';
+          for (var i = 0; i < 1600; i++) {
+            var rx = (i * 73) % w;
+            var ry = (i * 137) % h;
+            ctx.fillRect(rx, ry, 2, 2);
+          }
+        } else if (mat === 'kraft') {
+          ctx.fillStyle = 'rgba(255,248,230,0.06)';
+          for (var k = 0; k < 900; k++) {
+            var kx = (k * 97) % w;
+            var ky = (k * 53) % h;
+            ctx.fillRect(kx, ky, 4, 1.5);
+          }
+        }
+        var grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, 'rgba(255,255,255,0.11)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.22)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      function drawCoverEmblem(ctx, cx, cy, emblem, foil) {
+        if (emblem === 'none') return;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = foil;
+        ctx.fillStyle = foil;
+        ctx.lineWidth = 3;
+
+        if (emblem === 'olive') {
+          ctx.beginPath();
+          ctx.moveTo(-28, 28);
+          ctx.quadraticCurveTo(0, 0, 28, -28);
+          ctx.stroke();
+          var leaves = [
+            [-14, 14, -0.8], [-4, 4, 0.7], [6, -6, -0.8], [16, -16, 0.7]
+          ];
+          for (var i = 0; i < leaves.length; i++) {
+            ctx.save();
+            ctx.translate(leaves[i][0], leaves[i][1]);
+            ctx.rotate(leaves[i][2]);
+            ctx.beginPath();
+            ctx.ellipse(0, -9, 5, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (emblem === 'cross') {
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -34);
+          ctx.lineTo(0, 34);
+          ctx.moveTo(-22, -10);
+          ctx.lineTo(22, -10);
+          ctx.stroke();
+        } else if (emblem === 'sun') {
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.stroke();
+          for (var a = 0; a < 12; a++) {
+            var ang = (a / 12) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * 20, Math.sin(ang) * 20);
+            ctx.lineTo(Math.cos(ang) * 32, Math.sin(ang) * 32);
+            ctx.stroke();
+          }
+        } else if (emblem === 'compass') {
+          ctx.beginPath();
+          ctx.moveTo(0, -34);
+          ctx.lineTo(8, -8);
+          ctx.lineTo(34, 0);
+          ctx.lineTo(8, 8);
+          ctx.lineTo(0, 34);
+          ctx.lineTo(-8, 8);
+          ctx.lineTo(-34, 0);
+          ctx.lineTo(-8, -8);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (emblem === 'botanical') {
+          ctx.beginPath();
+          ctx.moveTo(0, 32);
+          ctx.lineTo(0, -14);
+          ctx.stroke();
+          for (var p = 0; p < 5; p++) {
+            var pa = (p / 5) * Math.PI * 2 - Math.PI / 2;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(pa) * 13, -16 + Math.sin(pa) * 13, 6, 11, pa, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function renderCoverCanvasTextures() {
+        var cfg = appState.cover;
+        var w = coverTextureCanvas.width;
+        var h = coverTextureCanvas.height;
+        var ctx = coverTextureCanvas.getContext('2d');
+        var foil = cfg.foilColor || '#dfc07c';
+
+        drawCoverMaterialNoise(ctx, w, h, cfg.material, cfg.color);
+
+        // Spine crease shadow
+        var crease = ctx.createLinearGradient(0, 0, 42, 0);
+        crease.addColorStop(0, 'rgba(0,0,0,0.34)');
+        crease.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+        crease.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = crease;
+        ctx.fillRect(0, 0, 42, h);
+
+        // Double Foil Border
+        ctx.strokeStyle = foil;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(46, 38, w - 84, h - 76);
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(56, 48, w - 104, h - 96);
+
+        // Corner ornaments
+        var corners = [
+          [46, 38], [w - 38, 38], [w - 38, h - 38], [46, h - 38]
+        ];
+        ctx.fillStyle = foil;
+        for (var c = 0; c < corners.length; c++) {
+          ctx.beginPath();
+          ctx.arc(corners[c][0], corners[c][1], 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawCoverEmblem(ctx, w * 0.5 + 6, h * 0.34, cfg.emblem, foil);
+
+        // Title & Subtitle
+        ctx.fillStyle = foil;
+        ctx.textAlign = 'center';
+        ctx.font = '700 36px "Playfair Display", Georgia, serif';
+        ctx.fillText((cfg.title || 'STUDY JOURNAL').toUpperCase(), w * 0.5 + 6, h * 0.52, w - 140);
+
+        ctx.strokeStyle = foil;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.34, h * 0.555);
+        ctx.lineTo(w * 0.68, h * 0.555);
+        ctx.stroke();
+
+        ctx.font = 'italic 500 22px "Cormorant Garamond", Georgia, serif';
+        ctx.fillText(cfg.subtitle || '', w * 0.5 + 6, h * 0.60, w - 140);
+
+        ctx.font = '600 13px "Inter", sans-serif';
+        ctx.fillText('FAITHREFLECTS', w * 0.5 + 6, h - 72);
+
+        // Back Cover Texture with Matching Bible Verse & Brand Footer
+        var bctx = backCoverTextureCanvas.getContext('2d');
+        drawCoverMaterialNoise(bctx, w, h, cfg.material, cfg.color);
+        bctx.strokeStyle = foil;
+        bctx.lineWidth = 2.5;
+        bctx.strokeRect(42, 38, w - 84, h - 76);
+        bctx.lineWidth = 1;
+        bctx.strokeRect(52, 48, w - 104, h - 96);
+
+        drawCoverEmblem(bctx, w * 0.5, h * 0.34, cfg.emblem, foil);
+
+        bctx.fillStyle = foil;
+        bctx.textAlign = 'center';
+        bctx.font = 'italic 600 23px "Cormorant Garamond", Georgia, serif';
+        bctx.fillText('“Your word is a lamp to my feet', w * 0.5, h * 0.48, w - 140);
+        bctx.fillText('and a light to my path.”', w * 0.5, h * 0.525, w - 140);
+
+        bctx.font = '600 14px "Inter", sans-serif';
+        bctx.fillText('— PSALM 119:105', w * 0.5, h * 0.585);
+
+        bctx.strokeStyle = foil;
+        bctx.lineWidth = 1.2;
+        bctx.beginPath();
+        bctx.moveTo(w * 0.36, h * 0.625);
+        bctx.lineTo(w * 0.64, h * 0.625);
+        bctx.stroke();
+
+        bctx.font = '600 13px "Inter", sans-serif';
+        bctx.fillText('FAITHREFLECTS', w * 0.5, h - 68);
+      }
+
+      function update3DBookAppearance() {
+        renderCoverCanvasTextures();
+        applyDeskTheme(appState.cover.desk);
+        var frame = document.getElementById('book-cover-frame');
+        var ribbon = document.getElementById('workspace-ribbon');
+        if (frame) frame.style.background = appState.cover.color;
+        if (ribbon) ribbon.style.background = appState.cover.ribbonColor;
+      }
+
+      function faceSignedArea(pts) {
+        var area = 0;
+        for (var i = 0; i < pts.length; i++) {
+          var j = (i + 1) % pts.length;
+          area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+        }
+        return area * 0.5;
+      }
+
+      function drawPolygon(ctx, pts, fill, stroke, lineW) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.closePath();
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineW || 0.8;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawTexturedTriangle(ctx, img, sx0, sy0, sx1, sy1, sx2, sy2, dx0, dy0, dx1, dy1, dx2, dy2) {
+        var denom = (sx0 - sx2) * (sy1 - sy2) - (sx1 - sx2) * (sy0 - sy2);
+        if (Math.abs(denom) < 0.0001) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(dx0, dy0);
+        ctx.lineTo(dx1, dy1);
+        ctx.lineTo(dx2, dy2);
+        ctx.closePath();
+        ctx.clip();
+
+        var m11 = ((dx0 - dx2) * (sy1 - sy2) - (dx1 - dx2) * (sy0 - sy2)) / denom;
+        var m12 = ((dy0 - dy2) * (sy1 - sy2) - (dy1 - dy2) * (sy0 - sy2)) / denom;
+        var m21 = ((dx1 - dx2) * (sx0 - sx2) - (dx0 - dx2) * (sx1 - sx2)) / denom;
+        var m22 = ((dy1 - dy2) * (sx0 - sx2) - (dy0 - dy2) * (sx1 - sx2)) / denom;
+        var dx = dx2 - m11 * sx2 - m21 * sy2;
+        var dy = dy2 - m12 * sx2 - m22 * sy2;
+
+        ctx.transform(m11, m12, m21, m22, dx, dy);
+        ctx.drawImage(img, 0, 0);
+        ctx.restore();
+      }
+
+      function drawTexturedPerspectiveQuad(ctx, img, pTL, pTR, pBR, pBL, cols, rows) {
+        var cCount = cols || 10;
+        var rCount = rows || 14;
+        var iw = img.width;
+        var ih = img.height;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pTL.x, pTL.y);
+        ctx.lineTo(pTR.x, pTR.y);
+        ctx.lineTo(pBR.x, pBR.y);
+        ctx.lineTo(pBL.x, pBL.y);
+        ctx.closePath();
+        ctx.clip();
+
+        function bilerp(u, v) {
+          var topX = pTL.x + (pTR.x - pTL.x) * u;
+          var topY = pTL.y + (pTR.y - pTL.y) * u;
+          var botX = pBL.x + (pBR.x - pBL.x) * u;
+          var botY = pBL.y + (pBR.y - pBL.y) * u;
+          return {
+            x: topX + (botX - topX) * v,
+            y: topY + (botY - topY) * v
+          };
+        }
+
+        for (var r = 0; r < rCount; r++) {
+          var v0 = r / rCount;
+          var v1 = (r + 1) / rCount;
+          for (var c = 0; c < cCount; c++) {
+            var u0 = c / cCount;
+            var u1 = (c + 1) / cCount;
+
+            var d00 = bilerp(u0, v0);
+            var d10 = bilerp(u1, v0);
+            var d11 = bilerp(u1, v1);
+            var d01 = bilerp(u0, v1);
+
+            var s00x = u0 * iw, s00y = v0 * ih;
+            var s10x = u1 * iw, s10y = v0 * ih;
+            var s11x = u1 * iw, s11y = v1 * ih;
+            var s01x = u0 * iw, s01y = v1 * ih;
+
+            drawTexturedTriangle(ctx, img, s00x, s00y, s10x, s10y, s11x, s11y, d00.x, d00.y, d10.x, d10.y, d11.x, d11.y);
+            drawTexturedTriangle(ctx, img, s00x, s00y, s11x, s11y, s01x, s01y, d00.x, d00.y, d11.x, d11.y, d01.x, d01.y);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawSolidConvexBox(ctx, b, opts) {
+        var faces = [
+          { name: 'front', pts: [b.fTL, b.fTR, b.fBR, b.fBL], fill: opts.front, custom: opts.customFront },
+          { name: 'back', pts: [b.bTR, b.bTL, b.bBL, b.bBR], fill: opts.back, custom: opts.customBack },
+          { name: 'right', pts: [b.fTR, b.bTR, b.bBR, b.fBR], fill: opts.right, custom: opts.customRight },
+          { name: 'left', pts: [b.bTL, b.fTL, b.fBL, b.bBL], fill: opts.left, custom: opts.customLeft },
+          { name: 'top', pts: [b.bTL, b.bTR, b.fTR, b.fTL], fill: opts.top, custom: opts.customTop },
+          { name: 'bottom', pts: [b.fBL, b.fBR, b.bBR, b.bBL], fill: opts.bottom, custom: opts.customBottom }
+        ];
+        for (var i = 0; i < faces.length; i++) {
+          var f = faces[i];
+          if (faceSignedArea(f.pts) > 0.2) {
+            drawPolygon(ctx, f.pts, f.fill, opts.stroke, 0.7);
+            if (f.custom) f.custom(ctx, f.pts);
+          }
+        }
+      }
+
+      function render3DBook() {
+        var container = document.getElementById('studio-canvas-container');
+        if (!studioCtx || !container) return;
+        var cw = container.clientWidth || window.innerWidth;
+        var ch = container.clientHeight || Math.round(window.innerHeight * 0.55);
+        if (cw < 10 || ch < 10) return;
+
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (studioCanvas.width !== Math.round(cw * dpr) || studioCanvas.height !== Math.round(ch * dpr)) {
+          studioCanvas.width = Math.round(cw * dpr);
+          studioCanvas.height = Math.round(ch * dpr);
+        }
+        studioCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        studioCtx.clearRect(0, 0, cw, ch);
+
+        var cfg = appState.cover;
+        var minDim = Math.min(cw, ch);
+        var bookH = Math.max(210, Math.min(390, minDim * 0.62)) * currentZoom;
+        var bookW = bookH * 0.72;
+        var bookD = bookH * 0.125;
+
+        var floatY = isDragging3D ? 0 : Math.sin(idleTime * 2.1) * 5;
+        var cx = cw * 0.5;
+        var cy = ch * 0.47 + floatY;
+
+        var ry = currentRotY;
+        var rx = currentRotX;
+        var cosY = Math.cos(ry);
+        var sinY = Math.sin(ry);
+        var cosX = Math.cos(rx);
+        var sinX = Math.sin(rx);
+
+        function project(lx, ly, lz) {
+          var rx1 = lx * cosY + lz * sinY;
+          var rz1 = -lx * sinY + lz * cosY;
+          var ry2 = ly * cosX - rz1 * sinX;
+          var rz2 = ly * sinX + rz1 * cosX;
+          var persp = 980 / Math.max(320, 980 - rz2);
+          return {
+            x: cx + rx1 * persp,
+            y: cy + ry2 * persp,
+            z: rz2
+          };
+        }
+
+        // Studio contact shadow
+        studioCtx.save();
+        var shGrad = studioCtx.createRadialGradient(cx + 8, cy + bookH * 0.56, 10, cx + 8, cy + bookH * 0.56, bookW * 0.9);
+        shGrad.addColorStop(0, 'rgba(28, 25, 23, 0.28)');
+        shGrad.addColorStop(0.55, 'rgba(28, 25, 23, 0.11)');
+        shGrad.addColorStop(1, 'rgba(28, 25, 23, 0)');
+        studioCtx.fillStyle = shGrad;
+        studioCtx.beginPath();
+        studioCtx.ellipse(cx + 8, cy + bookH * 0.56, bookW * 0.85, bookH * 0.11, 0, 0, Math.PI * 2);
+        studioCtx.fill();
+        studioCtx.restore();
+
+        var hw = bookW * 0.5;
+        var hh = bookH * 0.5;
+        var hd = bookD * 0.5;
+        var boardT = Math.max(3.5, bookD * 0.14);
+        var pInset = Math.max(5, bookW * 0.026);
+        var openA = currentCoverAngle;
+
+        var coverMain = cfg.color;
+        var coverEdge = shadeHex(cfg.color, 0.72);
+        var coverDark = shadeHex(cfg.color, 0.58);
+        var endpaperColor = '#f4ede0';
+        var edgeColor = cfg.pageEdge || '#efe7d6';
+        var edgeDark = shadeHex(edgeColor, 0.84);
+        var edgeLight = shadeHex(edgeColor, 0.96);
+
+        function drawLeafLines(ctx, q0, q1, q2, q3) {
+          ctx.save();
+          ctx.strokeStyle = edgeDark;
+          ctx.lineWidth = 0.75;
+          for (var li = 1; li <= 7; li++) {
+            var t = li / 8;
+            ctx.beginPath();
+            ctx.moveTo(q0.x + (q1.x - q0.x) * t, q0.y + (q1.y - q0.y) * t);
+            ctx.lineTo(q3.x + (q2.x - q3.x) * t, q3.y + (q2.y - q3.y) * t);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function renderBackCoverBoard() {
+          var z0 = -hd;
+          var z1 = -hd + boardT;
+          var box = {
+            fTL: project(-hw, -hh, z1), fTR: project(hw, -hh, z1),
+            fBR: project(hw, hh, z1), fBL: project(-hw, hh, z1),
+            bTL: project(-hw, -hh, z0), bTR: project(hw, -hh, z0),
+            bBR: project(hw, hh, z0), bBL: project(-hw, hh, z0)
+          };
+          drawSolidConvexBox(studioCtx, box, {
+            front: endpaperColor,
+            back: coverMain,
+            right: coverEdge,
+            left: coverDark,
+            top: coverEdge,
+            bottom: coverDark,
+            stroke: coverDark,
+            customBack: function (ctx, pts) {
+              drawTexturedPerspectiveQuad(ctx, backCoverTextureCanvas, pts[0], pts[1], pts[2], pts[3], 8, 12);
+              if (cfg.elasticStrap) {
+                var eL0 = project(-hw * 0.74, -hh, z0 - 0.8);
+                var eR0 = project(-hw * 0.81, -hh, z0 - 0.8);
+                var eR1 = project(-hw * 0.81, hh, z0 - 0.8);
+                var eL1 = project(-hw * 0.74, hh, z0 - 0.8);
+                drawPolygon(ctx, [eL0, eR0, eR1, eL1], shadeHex(cfg.color, 0.56), 'rgba(0,0,0,0.28)', 1);
+              }
+            }
+          });
+        }
+
+        function renderPageBlockAndRibbon() {
+          var px0 = -hw + boardT * 0.5;
+          var px1 = hw - pInset;
+          var py0 = -hh + pInset;
+          var py1 = hh - pInset;
+          var pz0 = -hd + boardT;
+          var pz1 = hd - boardT;
+
+          var ribPts = [
+            project(hw * 0.22, py1 - 2, 0),
+            project(hw * 0.32, py1 - 2, 0),
+            project(hw * 0.34, hh + 24 * currentZoom, 2),
+            project(hw * 0.27, hh + 17 * currentZoom, 2),
+            project(hw * 0.20, hh + 24 * currentZoom, 2)
+          ];
+          drawPolygon(studioCtx, ribPts, cfg.ribbonColor, shadeHex(cfg.ribbonColor, 0.7), 0.8);
+
+          var pBox = {
+            fTL: project(px0, py0, pz1), fTR: project(px1, py0, pz1),
+            fBR: project(px1, py1, pz1), fBL: project(px0, py1, pz1),
+            bTL: project(px0, py0, pz0), bTR: project(px1, py0, pz0),
+            bBR: project(px1, py1, pz0), bBL: project(px0, py1, pz0)
+          };
+          drawSolidConvexBox(studioCtx, pBox, {
+            front: '#fcf9f2',
+            back: '#fcf9f2',
+            right: edgeLight,
+            left: '#e6decb',
+            top: edgeColor,
+            bottom: edgeDark,
+            stroke: edgeDark,
+            customRight: function (ctx, pts) { drawLeafLines(ctx, pts[0], pts[1], pts[2], pts[3]); },
+            customTop: function (ctx, pts) { drawLeafLines(ctx, pts[0], pts[1], pts[2], pts[3]); },
+            customBottom: function (ctx, pts) { drawLeafLines(ctx, pts[0], pts[1], pts[2], pts[3]); }
+          });
+        }
+
+        function renderCurvedSpine() {
+          var segs = 12;
+          var bulge = bookD * 0.24;
+          var topCap = [];
+          var botCap = [];
+
+          for (var i = 0; i <= segs; i++) {
+            var theta = (i / segs) * Math.PI;
+            var sx = -hw - Math.sin(theta) * bulge;
+            var sz = hd * Math.cos(theta);
+            topCap.push(project(sx, -hh, sz));
+            botCap.push(project(sx, hh, sz));
+          }
+
+          if (faceSignedArea([topCap[segs], topCap[0], topCap[1], topCap[Math.floor(segs / 2)]]) > 0.2) {
+            drawPolygon(studioCtx, topCap, coverEdge, coverDark, 0.7);
+          }
+          var botSpineQuad = botCap.slice().reverse();
+          if (faceSignedArea([botSpineQuad[segs], botSpineQuad[0], botSpineQuad[1], botSpineQuad[Math.floor(segs / 2)]]) > 0.2) {
+            drawPolygon(studioCtx, botSpineQuad, coverDark, coverDark, 0.7);
+          }
+
+          var foil = cfg.foilColor || '#dfc07c';
+          for (var s = 0; s < segs; s++) {
+            var quad = [topCap[s + 1], topCap[s], botCap[s], botCap[s + 1]];
+            if (faceSignedArea(quad) > 0.2) {
+              var shadeFactor = 0.78 + Math.sin(((s + 0.5) / segs) * Math.PI) * 0.28;
+              var stripCol = shadeHex(cfg.color, shadeFactor);
+              drawPolygon(studioCtx, quad, stripCol, stripCol, 0.5);
+
+              var bands = [0.16, 0.84];
+              studioCtx.save();
+              studioCtx.strokeStyle = foil;
+              studioCtx.lineWidth = 1.8;
+              for (var b = 0; b < bands.length; b++) {
+                var bt = bands[b];
+                var bx0 = topCap[s].x + (botCap[s].x - topCap[s].x) * bt;
+                var by0 = topCap[s].y + (botCap[s].y - topCap[s].y) * bt;
+                var bx1 = topCap[s + 1].x + (botCap[s + 1].x - topCap[s + 1].x) * bt;
+                var by1 = topCap[s + 1].y + (botCap[s + 1].y - topCap[s + 1].y) * bt;
+                studioCtx.beginPath();
+                studioCtx.moveTo(bx0, by0);
+                studioCtx.lineTo(bx1, by1);
+                studioCtx.stroke();
+              }
+              studioCtx.restore();
+            }
+          }
+        }
+
+        function renderFrontCoverBoard() {
+          var hingeX = -hw;
+          var hingeZ = hd - boardT * 0.5;
+          var cosO = Math.cos(openA);
+          var sinO = Math.sin(openA);
+
+          function projectCoverPt(dx, dy, dz) {
+            var lx = hingeX + dx * cosO + dz * sinO;
+            var ly = dy;
+            var lz = hingeZ - dx * sinO + dz * cosO;
+            return project(lx, ly, lz);
+          }
+
+          var halfT = boardT * 0.5;
+          var fBox = {
+            fTL: projectCoverPt(0, -hh, halfT), fTR: projectCoverPt(bookW, -hh, halfT),
+            fBR: projectCoverPt(bookW, hh, halfT), fBL: projectCoverPt(0, hh, halfT),
+            bTL: projectCoverPt(0, -hh, -halfT), bTR: projectCoverPt(bookW, -hh, -halfT),
+            bBR: projectCoverPt(bookW, hh, -halfT), bBL: projectCoverPt(0, hh, -halfT)
+          };
+
+          drawSolidConvexBox(studioCtx, fBox, {
+            front: coverMain,
+            back: endpaperColor,
+            right: coverEdge,
+            left: coverDark,
+            top: coverEdge,
+            bottom: coverDark,
+            stroke: coverDark,
+            customFront: function (ctx, pts) {
+              drawTexturedPerspectiveQuad(ctx, coverTextureCanvas, pts[0], pts[1], pts[2], pts[3], 10, 14);
+              var sheenAlpha = Math.max(0, Math.min(0.16, 0.08 + Math.sin(ry) * 0.08));
+              if (sheenAlpha > 0.01) {
+                var sg = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[2].x, pts[2].y);
+                sg.addColorStop(0, 'rgba(255,255,255,' + sheenAlpha + ')');
+                sg.addColorStop(0.55, 'rgba(255,255,255,0)');
+                sg.addColorStop(1, 'rgba(0,0,0,0.08)');
+                drawPolygon(ctx, pts, sg, null, 0);
+              }
+              if (cfg.elasticStrap && openA < 0.25) {
+                var elTL = projectCoverPt(bookW * 0.87, -hh, halfT + 0.8);
+                var elTR = projectCoverPt(bookW * 0.905, -hh, halfT + 0.8);
+                var elBR = projectCoverPt(bookW * 0.905, hh, halfT + 0.8);
+                var elBL = projectCoverPt(bookW * 0.87, hh, halfT + 0.8);
+                drawPolygon(ctx, [elTL, elTR, elBR, elBL], shadeHex(cfg.color, 0.56), 'rgba(0,0,0,0.28)', 1);
+              }
+            }
+          });
+        }
+
+        var spineInFront = project(-hw - 4, 0, 0).z > project(0, 0, 0).z;
+
+        if (openA > 0.05) {
+          renderBackCoverBoard();
+          if (spineInFront) {
+            renderPageBlockAndRibbon();
+            renderCurvedSpine();
+          } else {
+            renderCurvedSpine();
+            renderPageBlockAndRibbon();
+          }
+          renderFrontCoverBoard();
+        } else {
+          var slabs = [
+            { z: project(0, 0, -hd + boardT * 0.5).z, draw: renderBackCoverBoard },
+            { z: project(0, 0, 0).z, draw: renderPageBlockAndRibbon },
+            { z: project(0, 0, hd - boardT * 0.5).z, draw: renderFrontCoverBoard }
+          ];
+          slabs.sort(function (a, b) { return a.z - b.z; });
+
+          if (!spineInFront) renderCurvedSpine();
+          for (var si = 0; si < slabs.length; si++) {
+            slabs[si].draw();
+          }
+          if (spineInFront) renderCurvedSpine();
+        }
+      }
+
+      function init3DStudio() {
+        var container = document.getElementById('studio-canvas-container');
+        if (!container) return;
+        container.innerHTML = '';
+        studioCanvas = document.createElement('canvas');
+        studioCanvas.style.width = '100%';
+        studioCanvas.style.height = '100%';
+        studioCanvas.style.display = 'block';
+        container.appendChild(studioCanvas);
+        studioCtx = studioCanvas.getContext('2d');
+
+        container.addEventListener('pointerdown', function (e) {
+          isDragging3D = true;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+        });
+        window.addEventListener('pointermove', function (e) {
+          if (!isDragging3D) return;
+          var dx = e.clientX - dragStartX;
+          var dy = e.clientY - dragStartY;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          targetRotY += dx * 0.011;
+          targetRotX = Math.max(-0.65, Math.min(0.65, targetRotX + dy * 0.008));
+        });
+        window.addEventListener('pointerup', function () {
+          isDragging3D = false;
+        });
+        container.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          targetZoom = Math.max(0.72, Math.min(1.42, targetZoom - e.deltaY * 0.0008));
+        }, { passive: false });
+
+        function loop3D() {
+          idleTime += 0.016;
+          currentRotY += (targetRotY - currentRotY) * 0.14;
+          currentRotX += (targetRotX - currentRotX) * 0.14;
+          currentZoom += (targetZoom - currentZoom) * 0.14;
+          currentCoverAngle += (targetCoverAngle - currentCoverAngle) * 0.12;
+          render3DBook();
+          requestAnimationFrame(loop3D);
+        }
+        render3DBook();
+        requestAnimationFrame(loop3D);
+      }
+
+      /* =======================================================================
+         3. JOURNAL WORKSPACE, BASELINE ALIGNMENT & DRAWING ENGINE
+         ======================================================================= */
+      var activeTool = 'text';
+      var isDrawing = false;
+      var activeStroke = null;
+      var activeDrawSide = null;
+      var mobileRightView = false;
+
+      function getActiveSpread() {
+        if (!appState.spreads || !appState.spreads.length) {
+          appState.spreads = createDefaultSpreads();
+        }
+        var idx = Math.max(0, Math.min(appState.spreads.length - 1, appState.activeSpreadIdx || 0));
+        appState.activeSpreadIdx = idx;
+        return appState.spreads[idx];
+      }
+
+      function drawPaperTemplate(side) {
+        var spread = getActiveSpread();
+        var canvas = document.getElementById(side + '-template-canvas');
+        var editor = document.getElementById(side + '-editor');
+        var pageEl = document.getElementById(side + '-page');
+        if (!canvas || !editor || !pageEl) return;
+
+        var rect = pageEl.getBoundingClientRect();
+        var w = rect.width || 480;
+        var h = rect.height || 640;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        var ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        var isDark = spread.paperBg === '#232220';
+        var lineStroke = isDark ? 'rgba(255,255,255,0.11)' : 'rgba(28, 25, 23, 0.10)';
+        var marginStroke = isDark ? 'rgba(248,113,113,0.28)' : 'rgba(185, 28, 28, 0.18)';
+
+        var edRect = editor.getBoundingClientRect();
+        var topOffset = (edRect.top - rect.top) - (editor.scrollTop % 28);
+        var tpl = spread.template || 'lined';
+
+        if (tpl === 'lined' || tpl === 'cornell') {
+          ctx.strokeStyle = lineStroke;
+          ctx.lineWidth = 1;
+          for (var y = topOffset + 26; y < h - 28; y += 28) {
+            if (y > edRect.top - rect.top - 4) {
+              ctx.beginPath();
+              ctx.moveTo(22, y);
+              ctx.lineTo(w - 22, y);
+              ctx.stroke();
+            }
+          }
+          ctx.strokeStyle = marginStroke;
+          ctx.beginPath();
+          ctx.moveTo(tpl === 'cornell' ? 120 : 38, edRect.top - rect.top);
+          ctx.lineTo(tpl === 'cornell' ? 120 : 38, h - 30);
+          ctx.stroke();
+        } else if (tpl === 'dot') {
+          ctx.fillStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(28, 25, 23, 0.22)';
+          for (var dy = topOffset + 24; dy < h - 28; dy += 24) {
+            for (var dx = 28; dx < w - 24; dx += 24) {
+              ctx.beginPath();
+              ctx.arc(dx, dy, 1.15, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (tpl === 'grid') {
+          ctx.strokeStyle = lineStroke;
+          ctx.lineWidth = 0.8;
+          for (var gy = topOffset + 24; gy < h - 28; gy += 24) {
+            ctx.beginPath();
+            ctx.moveTo(22, gy);
+            ctx.lineTo(w - 22, gy);
+            ctx.stroke();
+          }
+          for (var gx = 24; gx < w - 22; gx += 24) {
+            ctx.beginPath();
+            ctx.moveTo(gx, edRect.top - rect.top);
+            ctx.lineTo(gx, h - 30);
+            ctx.stroke();
+          }
+        } else if (tpl === 'weekly') {
+          var boxH = (h - 110) / 4;
+          ctx.strokeStyle = lineStroke;
+          ctx.lineWidth = 1.1;
+          for (var b = 0; b < 4; b++) {
+            var by = 64 + b * boxH;
+            ctx.strokeRect(24, by, w - 48, boxH - 10);
+          }
+        }
+      }
+
+      function redrawPageStrokes(side) {
+        var spread = getActiveSpread();
+        var canvas = document.getElementById(side + '-draw-canvas');
+        var pageEl = document.getElementById(side + '-page');
+        if (!canvas || !pageEl) return;
+
+        var rect = pageEl.getBoundingClientRect();
+        var w = rect.width || 480;
+        var h = rect.height || 640;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        var ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        var strokes = spread[side].strokes || [];
+        for (var i = 0; i < strokes.length; i++) {
+          renderSingleStroke(ctx, strokes[i], w, h);
+        }
+      }
+
+      function renderSingleStroke(ctx, st, w, h) {
+        if (!st || !st.points || st.points.length === 0) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = st.color || '#1c1917';
+        ctx.lineWidth = st.size || 2.2;
+        if (st.tool === 'highlighter') {
+          ctx.globalAlpha = 0.34;
+          ctx.lineWidth = st.size || 14;
+        } else if (st.tool === 'pencil') {
+          ctx.globalAlpha = 0.72;
+        }
+        ctx.beginPath();
+        ctx.moveTo(st.points[0].x * w, st.points[0].y * h);
+        for (var j = 1; j < st.points.length; j++) {
+          ctx.lineTo(st.points[j].x * w, st.points[j].y * h);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function renderStickersAndWidgets(side) {
+        var spread = getActiveSpread();
+        var layer = document.getElementById(side + '-stickers');
+        if (!layer) return;
+        layer.innerHTML = '';
+
+        var items = spread[side].items || [];
+        for (var i = 0; i < items.length; i++) {
+          (function (item, idx) {
+            var el = document.createElement('div');
+            el.className = 'journal-item';
+            el.style.left = (item.x || 40) + 'px';
+            el.style.top = (item.y || 80) + 'px';
+            el.style.transform = 'rotate(' + (item.rot || 0) + 'deg) scale(' + (item.scale || 1) + ')';
+
+            var ctrls = document.createElement('div');
+            ctrls.className = 'item-controls';
+            ctrls.innerHTML =
+              '<button type="button" class="item-ctrl-btn" data-act="rotL">↺</button>' +
+              '<button type="button" class="item-ctrl-btn" data-act="rotR">↻</button>' +
+              '<button type="button" class="item-ctrl-btn" data-act="del">✕</button>';
+            el.appendChild(ctrls);
+
+            if (item.type === 'sticky') {
+              var box = document.createElement('div');
+              box.className = 'sticky-note-box';
+              var ed = document.createElement('div');
+              ed.className = 'sticky-editable';
+              ed.contentEditable = 'true';
+              ed.innerText = item.text || 'Study Note...';
+              ed.addEventListener('input', function () {
+                item.text = ed.innerText;
+                saveAppState();
+              });
+              box.appendChild(ed);
+              el.appendChild(box);
+            } else if (item.type === 'callout') {
+              var cbox = document.createElement('div');
+              cbox.className = 'callout-box';
+              cbox.contentEditable = 'true';
+              cbox.innerText = item.text || 'Scripture Quote...';
+              cbox.addEventListener('input', function () {
+                item.text = cbox.innerText;
+                saveAppState();
+              });
+              el.appendChild(cbox);
+            } else if (item.type === 'checklist') {
+              var chkBox = document.createElement('div');
+              chkBox.className = 'checklist-box';
+              var tasks = item.tasks || [];
+              for (var t = 0; t < tasks.length; t++) {
+                (function (task) {
+                  var row = document.createElement('div');
+                  row.className = 'chk-row' + (task.done ? ' done' : '');
+                  var cb = document.createElement('input');
+                  cb.type = 'checkbox';
+                  cb.checked = !!task.done;
+                  cb.addEventListener('change', function () {
+                    task.done = cb.checked;
+                    row.className = 'chk-row' + (task.done ? ' done' : '');
+                    saveAppState();
+                  });
+                  var sp = document.createElement('span');
+                  sp.contentEditable = 'true';
+                  sp.innerText = task.text;
+                  sp.addEventListener('input', function () {
+                    task.text = sp.innerText;
+                    saveAppState();
+                  });
+                  row.appendChild(cb);
+                  row.appendChild(sp);
+                  chkBox.appendChild(row);
+                })(tasks[t]);
+              }
+              el.appendChild(chkBox);
+            } else if (item.type === 'washi') {
+              var strip = document.createElement('div');
+              strip.className = 'washi-strip';
+              var bgMap = {
+                sage: 'repeating-linear-gradient(45deg, #a3b899, #a3b899 8px, #b8cbb0 8px, #b8cbb0 16px)',
+                gold: 'repeating-linear-gradient(45deg, #e5c675, #e5c675 8px, #f3dc9c 8px, #f3dc9c 16px)',
+                rose: 'repeating-linear-gradient(45deg, #e6b8b0, #e6b8b0 8px, #f2cfc9 8px, #f2cfc9 16px)'
+              };
+              strip.style.background = bgMap[item.variant] || bgMap.sage;
+              el.appendChild(strip);
+            } else if (item.type === 'emoji') {
+              var em = document.createElement('div');
+              em.style.fontSize = '34px';
+              em.style.lineHeight = '1';
+              em.textContent = item.text || '🌿';
+              el.appendChild(em);
+            }
+
+            el.addEventListener('pointerdown', function (ev) {
+              if (ev.target.getAttribute('data-act')) {
+                var act = ev.target.getAttribute('data-act');
+                if (act === 'rotL') item.rot = (item.rot || 0) - 6;
+                if (act === 'rotR') item.rot = (item.rot || 0) + 6;
+                if (act === 'del') spread[side].items.splice(idx, 1);
+                renderStickersAndWidgets(side);
+                saveAppState();
+                return;
+              }
+              var allItems = document.querySelectorAll('.journal-item');
+              for (var k = 0; k < allItems.length; k++) allItems[k].classList.remove('selected');
+              el.classList.add('selected');
+
+              if (ev.target.isContentEditable || ev.target.tagName === 'INPUT') return;
+              var startX = ev.clientX;
+              var startY = ev.clientY;
+              var origX = item.x || 0;
+              var origY = item.y || 0;
+
+              function onMove(mv) {
+                item.x = origX + (mv.clientX - startX);
+                item.y = origY + (mv.clientY - startY);
+                el.style.left = item.x + 'px';
+                el.style.top = item.y + 'px';
+              }
+              function onUp() {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                saveAppState();
+              }
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+
+            layer.appendChild(el);
+          })(items[i], i);
+        }
+      }
+
+      function captureCurrentSpreadDOM() {
+        var spread = getActiveSpread();
+        var sides = ['left', 'right'];
+        for (var i = 0; i < sides.length; i++) {
+          var s = sides[i];
+          var titleEl = document.getElementById(s + '-title');
+          var edEl = document.getElementById(s + '-editor');
+          if (titleEl) spread[s].title = titleEl.value;
+          if (edEl) spread[s].html = edEl.innerHTML;
+        }
+      }
+
+      function renderCurrentSpread() {
+        var spread = getActiveSpread();
+        var idx = appState.activeSpreadIdx;
+        var total = appState.spreads.length;
+
+        var counterEl = document.getElementById('spread-counter-label');
+        if (counterEl) counterEl.textContent = 'Spread ' + (idx + 1) + ' / ' + total;
+
+        var sides = ['left', 'right'];
+        for (var i = 0; i < sides.length; i++) {
+          var s = sides[i];
+          var pageEl = document.getElementById(s + '-page');
+          var titleEl = document.getElementById(s + '-title');
+          var dateEl = document.getElementById(s + '-date');
+          var edEl = document.getElementById(s + '-editor');
+          var numEl = document.getElementById(s + '-page-num');
+          var tplEl = document.getElementById(s + '-template-name');
+
+          if (pageEl) {
+            pageEl.style.background = spread.paperBg || '#fcf9f2';
+            pageEl.style.color = spread.inkColor || '#1c1917';
+          }
+          if (titleEl) titleEl.value = spread[s].title || '';
+          if (dateEl) dateEl.textContent = spread[s].date || '';
+          if (edEl) edEl.innerHTML = spread[s].html || '';
+          var pNum = idx * 2 + (s === 'left' ? 1 : 2);
+          if (numEl) numEl.textContent = (pNum < 10 ? '0' : '') + pNum;
+          if (tplEl) tplEl.textContent = (spread.template || 'lined').toUpperCase();
+
+          drawPaperTemplate(s);
+          redrawPageStrokes(s);
+          renderStickersAndWidgets(s);
+        }
+      }
+
+      function flipSpread(dir) {
+        captureCurrentSpreadDOM();
+        var frame = document.getElementById('book-cover-frame');
+        if (dir > 0) {
+          if (appState.activeSpreadIdx >= appState.spreads.length - 1) {
+            createNewSpread();
+            return;
+          }
+          appState.activeSpreadIdx++;
+          if (frame) {
+            frame.classList.add('flipping-next');
+            setTimeout(function () { frame.classList.remove('flipping-next'); }, 320);
+          }
+        } else {
+          if (appState.activeSpreadIdx <= 0) return;
+          appState.activeSpreadIdx--;
+          if (frame) {
+            frame.classList.add('flipping-prev');
+            setTimeout(function () { frame.classList.remove('flipping-prev'); }, 320);
+          }
+        }
+        renderCurrentSpread();
+        saveAppState();
+      }
+
+      function createNewSpread() {
+        captureCurrentSpreadDOM();
+        var n = appState.spreads.length + 1;
+        appState.spreads.push({
+          id: 'spread-' + Date.now(),
+          template: 'lined',
+          paperBg: '#fcf9f2',
+          inkColor: '#1c1917',
+          left: { title: 'Study Notes — Part ' + n, date: 'New Entry', html: '<p>Begin writing your study observations here...</p>', strokes: [], items: [] },
+          right: { title: 'Prayer & Reflections', date: 'Saved ✓', html: '<p>Key takeaways and personal application...</p>', strokes: [], items: [] }
+        });
+        appState.activeSpreadIdx = appState.spreads.length - 1;
+        renderCurrentSpread();
+        saveAppState();
+      }
+
+      /* =======================================================================
+         4. TOOLS, WIDGETS, POMODORO, AMBIENCE & PNG/PDF EXPORT
+         ======================================================================= */
+      function setActiveTool(tool) {
+        activeTool = tool;
+        var btns = document.querySelectorAll('.dock-btn[data-tool]');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle('active', btns[i].getAttribute('data-tool') === tool);
+        }
+        var canvases = document.querySelectorAll('.drawing-canvas');
+        var isDrawMode = tool !== 'text';
+        for (var j = 0; j < canvases.length; j++) {
+          canvases[j].classList.toggle('active-draw', isDrawMode);
+        }
+      }
+
+      function closeAllPopovers() {
+        var pops = document.querySelectorAll('.floating-popover');
+        for (var i = 0; i < pops.length; i++) pops[i].classList.remove('open');
+      }
+
+      function togglePopover(id) {
+        var el = document.getElementById(id);
+        var wasOpen = el && el.classList.contains('open');
+        closeAllPopovers();
+        if (el && !wasOpen) el.classList.add('open');
+      }
+
+      function addItemToActiveSide(item) {
+        var side = mobileRightView ? 'right' : 'left';
+        var spread = getActiveSpread();
+        spread[side].items.push(item);
+        renderStickersAndWidgets(side);
+        saveAppState();
+        closeAllPopovers();
+      }
+
+      function addStickyNote() {
+        addItemToActiveSide({ id: 'it-' + Date.now(), type: 'sticky', x: 90, y: 140, rot: -2, scale: 1, text: 'Key Insight:\nWrite reflection here...' });
+      }
+      function addScriptureCallout() {
+        addItemToActiveSide({ id: 'it-' + Date.now(), type: 'callout', x: 70, y: 180, rot: 0, scale: 1, text: '“Your word is a lamp to my feet and a light to my path.” — Psalm 119:105' });
+      }
+      function addChecklistWidget() {
+        addItemToActiveSide({
+          id: 'it-' + Date.now(), type: 'checklist', x: 80, y: 160, rot: 0, scale: 1,
+          tasks: [{ text: 'Read passage in context', done: true }, { text: 'Highlight repeated words', done: false }, { text: 'Write prayer response', done: false }]
+        });
+      }
+      function addWashiTape(variant) {
+        addItemToActiveSide({ id: 'it-' + Date.now(), type: 'washi', variant: variant || 'sage', x: 140, y: 36, rot: -3, scale: 1 });
+      }
+      function addEmojiSticker(emoji) {
+        addItemToActiveSide({ id: 'it-' + Date.now(), type: 'emoji', text: emoji, x: 180, y: 210, rot: 4, scale: 1 });
+      }
+
+      function setSpreadTemplate(tpl) {
+        var spread = getActiveSpread();
+        spread.template = tpl;
+        renderCurrentSpread();
+        saveAppState();
+        closeAllPopovers();
+      }
+
+      function setSpreadPaperColor(bg, ink) {
+        var spread = getActiveSpread();
+        spread.paperBg = bg;
+        spread.inkColor = ink;
+        renderCurrentSpread();
+        saveAppState();
+        closeAllPopovers();
+      }
+
+      function buildTOCList() {
+        var list = document.getElementById('toc-list');
+        if (!list) return;
+        list.innerHTML = '';
+        for (var i = 0; i < appState.spreads.length; i++) {
+          (function (idx) {
+            var sp = appState.spreads[idx];
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip-btn' + (idx === appState.activeSpreadIdx ? ' active' : '');
+            btn.style.textAlign = 'left';
+            btn.textContent = 'Spread ' + (idx + 1) + ': ' + (sp.left.title || 'Untitled') + ' / ' + (sp.right.title || 'Notes');
+            btn.addEventListener('click', function () {
+              captureCurrentSpreadDOM();
+              appState.activeSpreadIdx = idx;
+              renderCurrentSpread();
+              closeAllPopovers();
+            });
+            list.appendChild(btn);
+          })(i);
+        }
+      }
+
+      // Multi-Layer Spread Compositor (Used by both PNG and PDF Export)
+      function renderSpreadToHighResCanvas(spreadIdx) {
+        var spread = appState.spreads[spreadIdx] || getActiveSpread();
+        var out = document.createElement('canvas');
+        out.width = 1600;
+        out.height = 1050;
+        var ctx = out.getContext('2d');
+
+        // Outer hardcover frame
+        ctx.fillStyle = appState.cover.color || '#2f4538';
+        ctx.fillRect(0, 0, 1600, 1050);
+
+        // Two pages
+        var pageW = 768;
+        var pageH = 1002;
+        var sides = ['left', 'right'];
+        for (var sIdx = 0; sIdx < 2; sIdx++) {
+          var side = sides[sIdx];
+          var px = sIdx === 0 ? 28 : 804;
+          var py = 24;
+
+          ctx.fillStyle = spread.paperBg || '#fcf9f2';
+          ctx.fillRect(px, py, pageW, pageH);
+
+          // Ruled lines / grid
+          ctx.strokeStyle = spread.paperBg === '#232220' ? 'rgba(255,255,255,0.12)' : 'rgba(28,25,23,0.10)';
+          ctx.lineWidth = 1.2;
+          if (spread.template === 'lined' || spread.template === 'cornell' || !spread.template) {
+            for (var ly = py + 115; ly < py + pageH - 45; ly += 36) {
+              ctx.beginPath();
+              ctx.moveTo(px + 32, ly);
+              ctx.lineTo(px + pageW - 32, ly);
+              ctx.stroke();
+            }
+          }
+
+          // Header Title
+          ctx.fillStyle = spread.inkColor || '#1c1917';
+          ctx.font = 'bold 26px "Playfair Display", Georgia, serif';
+          ctx.fillText(spread[side].title || '', px + 36, py + 58, pageW - 180);
+
+          // Body Text (plain lines extracted cleanly)
+          var tempDiv = document.createElement('div');
+          tempDiv.innerHTML = spread[side].html || '';
+          var paras = tempDiv.querySelectorAll('p, div, li');
+          ctx.font = '19px "Inter", sans-serif';
+          var curY = py + 108;
+          if (paras.length === 0 && tempDiv.innerText.trim()) {
+            ctx.fillText(tempDiv.innerText.trim(), px + 44, curY, pageW - 88);
+          } else {
+            for (var p = 0; p < paras.length; p++) {
+              var txt = paras[p].innerText.trim();
+              if (!txt) continue;
+              ctx.fillText(txt, px + 44, curY, pageW - 88);
+              curY += 36;
+              if (curY > py + pageH - 60) break;
+            }
+          }
+
+          // Freehand Strokes
+          var strokes = spread[side].strokes || [];
+          for (var st = 0; st < strokes.length; st++) {
+            var stroke = strokes[st];
+            if (!stroke.points || !stroke.points.length) continue;
+            ctx.save();
+            ctx.translate(px, py);
+            renderSingleStroke(ctx, stroke, pageW, pageH);
+            ctx.restore();
+          }
+
+          // Sticky Notes, Callouts & Stickers
+          var items = spread[side].items || [];
+          var domPage = document.getElementById(side + '-page');
+          var scaleX = pageW / ((domPage && domPage.clientWidth) || 520);
+          var scaleY = pageH / ((domPage && domPage.clientHeight) || 680);
+
+          for (var it = 0; it < items.length; it++) {
+            var item = items[it];
+            var ix = px + (item.x || 40) * scaleX;
+            var iy = py + (item.y || 80) * scaleY;
+            ctx.save();
+            ctx.translate(ix, iy);
+            ctx.rotate(((item.rot || 0) * Math.PI) / 180);
+            if (item.type === 'sticky') {
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(0, 0, 220, 145);
+              ctx.fillStyle = '#1c1917';
+              ctx.font = '20px "Caveat", cursive';
+              var lines = (item.text || '').split('\n');
+              for (var ln = 0; ln < lines.length; ln++) {
+                ctx.fillText(lines[ln], 14, 32 + ln * 24, 192);
+              }
+            } else if (item.type === 'callout') {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, 270, 95);
+              ctx.fillStyle = '#b45309';
+              ctx.fillRect(0, 0, 5, 95);
+              ctx.fillStyle = '#1c1917';
+              ctx.font = 'italic 17px "Cormorant Garamond", Georgia, serif';
+              ctx.fillText((item.text || '').slice(0, 58), 14, 34, 242);
+              ctx.fillText((item.text || '').slice(58, 116), 14, 58, 242);
+            } else if (item.type === 'washi') {
+              ctx.fillStyle = item.variant === 'gold' ? 'rgba(229,198,117,0.85)' : item.variant === 'rose' ? 'rgba(230,184,176,0.85)' : 'rgba(163,184,153,0.85)';
+              ctx.fillRect(0, 0, 145, 28);
+            } else if (item.type === 'emoji') {
+              ctx.font = '38px sans-serif';
+              ctx.fillText(item.text || '🌿', 0, 34);
+            }
+            ctx.restore();
+          }
+
+          // Page Number Footer & Subtle FaithReflects Watermark
+          ctx.fillStyle = spread.inkColor || '#1c1917';
+          ctx.globalAlpha = 0.55;
+          ctx.font = '14px "JetBrains Mono", monospace';
+          var numStr = String(spreadIdx * 2 + sIdx + 1);
+          if (numStr.length < 2) numStr = '0' + numStr;
+          ctx.fillText(numStr, sIdx === 0 ? px + 36 : px + pageW - 64, py + pageH - 18);
+
+          ctx.globalAlpha = 0.34;
+          ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('FaithReflects', px + pageW * 0.5, py + pageH - 18);
+          ctx.textAlign = 'left';
+          ctx.globalAlpha = 1;
+        }
+
+        // Center Spine Crease & Ribbon
+        var spineGrad = ctx.createLinearGradient(782, 0, 818, 0);
+        spineGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        spineGrad.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+        spineGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = spineGrad;
+        ctx.fillRect(782, 24, 36, 1002);
+
+        ctx.fillStyle = appState.cover.ribbonColor || '#b84a39';
+        ctx.fillRect(816, 0, 26, 56);
+
+        return out;
+      }
+
+      function exportCurrentSpreadPNG() {
+        captureCurrentSpreadDOM();
+        var canvas = renderSpreadToHighResCanvas(appState.activeSpreadIdx);
+        var link = document.createElement('a');
+        link.download = 'Study-Journal-Spread-' + (appState.activeSpreadIdx + 1) + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      // Pure Client-Side Multi-Page JPEG-to-PDF Generator (Zero External Libraries)
+      function exportSpreadOrBookPDF(allSpreads) {
+        captureCurrentSpreadDOM();
+        document.getElementById('pdf-modal').classList.remove('open');
+
+        var indices = [];
+        if (allSpreads) {
+          for (var i = 0; i < appState.spreads.length; i++) indices.push(i);
+        } else {
+          indices.push(appState.activeSpreadIdx);
+        }
+
+        var pageW = 792;
+        var pageH = 520;
+        var objects = [];
+        var pageObjIds = [];
+
+        function addObj(content) {
+          objects.push(content);
+          return objects.length;
+        }
+
+        var catalogId = addObj('');
+        var pagesId = addObj('');
+
+        for (var p = 0; p < indices.length; p++) {
+          var cvs = renderSpreadToHighResCanvas(indices[p]);
+          var dataUrl = cvs.toDataURL('image/jpeg', 0.92);
+          var b64 = dataUrl.split(',')[1];
+          var binStr = atob(b64);
+          var bytes = new Uint8Array(binStr.length);
+          for (var b = 0; b < binStr.length; b++) bytes[b] = binStr.charCodeAt(b);
+
+          var imgId = addObj({
+            dict: '<< /Type /XObject /Subtype /Image /Width ' + cvs.width + ' /Height ' + cvs.height +
+                  ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>',
+            stream: bytes
+          });
+
+          var streamText = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im' + p + ' Do Q\n';
+          var contentId = addObj('<< /Length ' + streamText.length + ' >>\nstream\n' + streamText + 'endstream');
+
+          var pageId = addObj(
+            '<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] ' +
+            '/Resources << /XObject << /Im' + p + ' ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>'
+          );
+          pageObjIds.push(pageId);
+        }
+
+        var kidsStr = pageObjIds.map(function (id) { return id + ' 0 R'; }).join(' ');
+        objects[pagesId - 1] = '<< /Type /Pages /Kids [' + kidsStr + '] /Count ' + pageObjIds.length + ' >>';
+        objects[catalogId - 1] = '<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>';
+
+        var chunks = [];
+        var offsets = [0];
+        var totalLen = 0;
+
+        function pushStr(str) {
+          var arr = new Uint8Array(str.length);
+          for (var i = 0; i < str.length; i++) arr[i] = str.charCodeAt(i) & 0xff;
+          chunks.push(arr);
+          totalLen += arr.length;
+        }
+
+        pushStr('%PDF-1.4\n');
+        for (var o = 0; o < objects.length; o++) {
+          offsets.push(totalLen);
+          pushStr((o + 1) + ' 0 obj\n');
+          var obj = objects[o];
+          if (typeof obj === 'string') {
+            pushStr(obj + '\nendobj\n');
+          } else {
+            pushStr(obj.dict + '\nstream\n');
+            chunks.push(obj.stream);
+            totalLen += obj.stream.length;
+            pushStr('\nendstream\nendobj\n');
+          }
+        }
+
+        var xrefPos = totalLen;
+        pushStr('xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n');
+        for (var x = 1; x <= objects.length; x++) {
+          var offStr = String(offsets[x]);
+          while (offStr.length < 10) offStr = '0' + offStr;
+          pushStr(offStr + ' 00000 n \n');
+        }
+        pushStr('trailer\n<< /Size ' + (objects.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF');
+
+        var blob = new Blob(chunks, { type: 'application/pdf' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = allSpreads ? '3D-Study-Journal-Complete.pdf' : 'Study-Journal-Spread-' + (appState.activeSpreadIdx + 1) + '.pdf';
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+
+      /* =======================================================================
+         5. WORKSPACE & STUDIO EVENT WIRING
+         ======================================================================= */
+      function initDrawingCanvases() {
+        var sides = ['left', 'right'];
+        for (var i = 0; i < sides.length; i++) {
+          (function (side) {
+            var canvas = document.getElementById(side + '-draw-canvas');
+            if (!canvas) return;
+            canvas.addEventListener('pointerdown', function (e) {
+              if (activeTool === 'text') return;
+              isDrawing = true;
+              activeDrawSide = side;
+              var rect = canvas.getBoundingClientRect();
+              var nx = (e.clientX - rect.left) / rect.width;
+              var ny = (e.clientY - rect.top) / rect.height;
+
+              if (activeTool === 'eraser') {
+                var strokes = getActiveSpread()[side].strokes || [];
+                getActiveSpread()[side].strokes = strokes.filter(function (st) {
+                  for (var p = 0; p < st.points.length; p++) {
+                    var dx = st.points[p].x - nx;
+                    var dy = st.points[p].y - ny;
+                    if (dx * dx + dy * dy < 0.0018) return false;
+                  }
+                  return true;
+                });
+                redrawPageStrokes(side);
+                return;
+              }
+
+              var inkColor = document.getElementById('ink-color-picker').value || '#1c1917';
+              activeStroke = {
+                tool: activeTool,
+                color: activeTool === 'highlighter' ? '#fef08a' : inkColor,
+                size: activeTool === 'highlighter' ? 14 : activeTool === 'pencil' ? 1.8 : 2.5,
+                points: [{ x: nx, y: ny }]
+              };
+              getActiveSpread()[side].strokes.push(activeStroke);
+            });
+
+            canvas.addEventListener('pointermove', function (e) {
+              if (!isDrawing || activeDrawSide !== side || !activeStroke) return;
+              var rect = canvas.getBoundingClientRect();
+              activeStroke.points.push({
+                x: (e.clientX - rect.left) / rect.width,
+                y: (e.clientY - rect.top) / rect.height
+              });
+              redrawPageStrokes(side);
+            });
+
+            window.addEventListener('pointerup', function () {
+              if (isDrawing && activeDrawSide === side) {
+                isDrawing = false;
+                activeStroke = null;
+                activeDrawSide = null;
+                saveAppState();
+              }
+            });
+          })(sides[i]);
+        }
+      }
+
+      function initStudioAndWorkspaceUI() {
+        // Cover studio controls
+        var titleIn = document.getElementById('input-cover-title');
+        var subIn = document.getElementById('input-cover-subtitle');
+        if (titleIn) {
+          titleIn.value = appState.cover.title;
+          titleIn.addEventListener('input', function () {
+            appState.cover.title = titleIn.value;
+            update3DBookAppearance();
+            saveAppState();
+          });
+        }
+        if (subIn) {
+          subIn.value = appState.cover.subtitle;
+          subIn.addEventListener('input', function () {
+            appState.cover.subtitle = subIn.value;
+            update3DBookAppearance();
+            saveAppState();
+          });
+        }
+
+        var swatches = document.querySelectorAll('#cover-color-swatches .swatch-btn');
+        for (var i = 0; i < swatches.length; i++) {
+          (function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-color') === appState.cover.color);
+            btn.addEventListener('click', function () {
+              for (var k = 0; k < swatches.length; k++) swatches[k].classList.remove('active');
+              btn.classList.add('active');
+              appState.cover.color = btn.getAttribute('data-color');
+              update3DBookAppearance();
+              saveAppState();
+            });
+          })(swatches[i]);
+        }
+
+        var matBtns = document.querySelectorAll('#material-chips .chip-btn');
+        for (var m = 0; m < matBtns.length; m++) {
+          (function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-mat') === appState.cover.material);
+            btn.addEventListener('click', function () {
+              for (var k = 0; k < matBtns.length; k++) matBtns[k].classList.remove('active');
+              btn.classList.add('active');
+              appState.cover.material = btn.getAttribute('data-mat');
+              update3DBookAppearance();
+              saveAppState();
+            });
+          })(matBtns[m]);
+        }
+
+        var deskBtns = document.querySelectorAll('#desk-chips .chip-btn');
+        for (var d = 0; d < deskBtns.length; d++) {
+          (function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-desk') === appState.cover.desk);
+            btn.addEventListener('click', function () {
+              for (var k = 0; k < deskBtns.length; k++) deskBtns[k].classList.remove('active');
+              btn.classList.add('active');
+              appState.cover.desk = btn.getAttribute('data-desk');
+              update3DBookAppearance();
+              saveAppState();
+            });
+          })(deskBtns[d]);
+        }
+
+        var selFoil = document.getElementById('select-foil');
+        var selEmblem = document.getElementById('select-emblem');
+        var selEdge = document.getElementById('select-edge');
+        var selRibbon = document.getElementById('select-ribbon');
+        var togElastic = document.getElementById('toggle-elastic');
+
+        if (selFoil) {
+          selFoil.value = appState.cover.foilColor;
+          selFoil.addEventListener('change', function () { appState.cover.foilColor = selFoil.value; update3DBookAppearance(); saveAppState(); });
+        }
+        if (selEmblem) {
+          selEmblem.value = appState.cover.emblem;
+          selEmblem.addEventListener('change', function () { appState.cover.emblem = selEmblem.value; update3DBookAppearance(); saveAppState(); });
+        }
+        if (selEdge) {
+          selEdge.value = appState.cover.pageEdge;
+          selEdge.addEventListener('change', function () { appState.cover.pageEdge = selEdge.value; update3DBookAppearance(); saveAppState(); });
+        }
+        if (selRibbon) {
+          selRibbon.value = appState.cover.ribbonColor;
+          selRibbon.addEventListener('change', function () { appState.cover.ribbonColor = selRibbon.value; update3DBookAppearance(); saveAppState(); });
+        }
+        if (togElastic) {
+          togElastic.checked = !!appState.cover.elasticStrap;
+          togElastic.addEventListener('change', function () { appState.cover.elasticStrap = togElastic.checked; update3DBookAppearance(); saveAppState(); });
+        }
+
+        // Open / Close Journal transitions
+        document.getElementById('btn-open-journal').addEventListener('click', function () {
+          targetRotY = 0;
+          targetRotX = 0;
+          targetCoverAngle = 2.45;
+          setTimeout(function () {
+            document.getElementById('studio-view').classList.add('hidden-studio');
+            document.getElementById('journal-workspace').classList.add('active-workspace');
+            renderCurrentSpread();
+          }, 360);
+        });
+
+        document.getElementById('btn-back-3d').addEventListener('click', function () {
+          saveAppState();
+          document.getElementById('journal-workspace').classList.remove('active-workspace');
+          document.getElementById('studio-view').classList.remove('hidden-studio');
+          targetCoverAngle = 0;
+          targetRotY = -0.34;
+          targetRotX = 0.09;
+        });
+
+        // Corner curls & swipe-to-flip
+        document.getElementById('curl-next').addEventListener('click', function () { flipSpread(1); });
+        document.getElementById('curl-prev').addEventListener('click', function () { flipSpread(-1); });
+
+        var viewport = document.getElementById('spread-viewport');
+        var touchStartX = 0;
+        viewport.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches.length) touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        viewport.addEventListener('touchend', function (e) {
+          if (activeTool !== 'text' || !e.changedTouches || !e.changedTouches.length) return;
+          var dx = e.changedTouches[0].clientX - touchStartX;
+          if (dx < -65) flipSpread(1);
+          else if (dx > 65) flipSpread(-1);
+        }, { passive: true });
+
+        // Editors baseline scroll sync & plain-text paste
+        var sides = ['left', 'right'];
+        for (var s = 0; s < sides.length; s++) {
+          (function (side) {
+            var ed = document.getElementById(side + '-editor');
+            var tit = document.getElementById(side + '-title');
+            ed.addEventListener('scroll', function () { drawPaperTemplate(side); });
+            ed.addEventListener('input', function () { saveAppState(); });
+            tit.addEventListener('input', function () { saveAppState(); });
+            ed.addEventListener('paste', function (e) {
+              e.preventDefault();
+              var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+              document.execCommand('insertText', false, text);
+            });
+          })(sides[s]);
+        }
+
+        // Bottom Dock tools
+        var toolBtns = document.querySelectorAll('.dock-btn[data-tool]');
+        for (var tb = 0; tb < toolBtns.length; tb++) {
+          (function (btn) {
+            btn.addEventListener('click', function () { setActiveTool(btn.getAttribute('data-tool')); });
+          })(toolBtns[tb]);
+        }
+
+        document.getElementById('btn-text-highlight').addEventListener('click', function () {
+          document.execCommand('hiliteColor', false, '#fef08a');
+          saveAppState();
+        });
+
+        document.getElementById('btn-undo-draw').addEventListener('click', function () {
+          var spread = getActiveSpread();
+          if (spread.right.strokes && spread.right.strokes.length) spread.right.strokes.pop();
+          else if (spread.left.strokes && spread.left.strokes.length) spread.left.strokes.pop();
+          redrawPageStrokes('left');
+          redrawPageStrokes('right');
+          saveAppState();
+        });
+
+        document.getElementById('btn-open-stickers').addEventListener('click', function () { togglePopover('popover-stickers'); });
+        document.getElementById('btn-open-paper').addEventListener('click', function () { togglePopover('popover-paper'); });
+        document.getElementById('btn-toc').addEventListener('click', function () { buildTOCList(); togglePopover('popover-toc'); });
+        document.getElementById('btn-new-spread').addEventListener('click', createNewSpread);
+        document.getElementById('btn-export-png').addEventListener('click', exportCurrentSpreadPNG);
+        document.getElementById('btn-export-pdf').addEventListener('click', function () {
+          document.getElementById('pdf-modal').classList.add('open');
+        });
+        document.getElementById('btn-backup-json').addEventListener('click', function () {
+          captureCurrentSpreadDOM();
+          var blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'FaithReflects-3D-Study-Journal-Backup.json';
+          a.click();
+        });
+
+        // Pomodoro Timer
+        var pomoSec = 25 * 60;
+        var pomoTimer = null;
+        var pomoBtn = document.getElementById('btn-pomodoro');
+        pomoBtn.addEventListener('click', function () {
+          if (pomoTimer) {
+            clearInterval(pomoTimer);
+            pomoTimer = null;
+            pomoBtn.textContent = '⏱ 25:00';
+            pomoSec = 25 * 60;
+            return;
+          }
+          pomoTimer = setInterval(function () {
+            pomoSec--;
+            if (pomoSec <= 0) {
+              clearInterval(pomoTimer);
+              pomoTimer = null;
+              pomoBtn.textContent = '✅ Done!';
+              return;
+            }
+            var m = Math.floor(pomoSec / 60);
+            var s = pomoSec % 60;
+            pomoBtn.textContent = '⏸ ' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+          }, 1000);
+        });
+
+        // Synthesized Study Ambience
+        var audioCtx = null;
+        var ambNode = null;
+        var ambBtn = document.getElementById('btn-ambient');
+        ambBtn.addEventListener('click', function () {
+          if (ambNode) {
+            try { ambNode.stop(); } catch (e) {}
+            ambNode = null;
+            ambBtn.textContent = '🌿 Ambience';
+            return;
+          }
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!audioCtx) audioCtx = new AC();
+            var bufSize = audioCtx.sampleRate * 2;
+            var buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+            var data = buffer.getChannelData(0);
+            var lastOut = 0;
+            for (var i = 0; i < bufSize; i++) {
+              var white = Math.random() * 2 - 1;
+              data[i] = (lastOut + 0.02 * white) / 1.02;
+              lastOut = data[i];
+              data[i] *= 0.14;
+            }
+            ambNode = audioCtx.createBufferSource();
+            ambNode.buffer = buffer;
+            ambNode.loop = true;
+            ambNode.connect(audioCtx.destination);
+            ambNode.start();
+            ambBtn.textContent = '🔊 Rain On';
+          } catch (err) {}
+        });
+
+        window.addEventListener('resize', function () {
+          if (document.getElementById('journal-workspace').classList.contains('active-workspace')) {
+            drawPaperTemplate('left');
+            drawPaperTemplate('right');
+            redrawPageStrokes('left');
+            redrawPageStrokes('right');
+          }
+        });
+      }
+
+      /* =======================================================================
+         6. GOOGLE DRIVE CLOUD SYNC ENGINE (CLIENT-SIDE OAUTH 2.0)
+         ======================================================================= */
+      var DEFAULT_GOOGLE_CLIENT_ID = '';
+      var GDRIVE_CLIENT_ID_STORAGE = 'faithreflects_journal_gdrive_client_id_v1';
+      var GDRIVE_FILE_NAME = 'FaithReflects-3D-Study-Journal.json';
+      var GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+      var gdriveState = {
+        clientId: '',
+        accessToken: null,
+        tokenExpiry: 0,
+        fileId: null,
+        status: 'disconnected',
+        lastSync: null,
+        syncTimer: null,
+        pendingRemotePayload: null,
+        gisLoaded: false
+      };
+
+      function getStoredGoogleClientId() {
+        if (DEFAULT_GOOGLE_CLIENT_ID && DEFAULT_GOOGLE_CLIENT_ID.trim()) return DEFAULT_GOOGLE_CLIENT_ID.trim();
+        try {
+          return (window.localStorage && window.localStorage.getItem(GDRIVE_CLIENT_ID_STORAGE)) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setStoredGoogleClientId(id) {
+        gdriveState.clientId = (id || '').trim();
+        try {
+          if (window.localStorage) window.localStorage.setItem(GDRIVE_CLIENT_ID_STORAGE, gdriveState.clientId);
+        } catch (e) {}
+      }
+
+      function showGDriveBanner(msg, type) {
+        var el = document.getElementById('gdrive-banner');
+        if (!el) return;
+        if (!msg) {
+          el.className = 'gdrive-banner';
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.className = 'gdrive-banner visible' + (type ? ' ' + type : '');
+      }
+
+      function updateGDriveUI() {
+        var status = gdriveState.status;
+        var dotIds = ['studio-gdrive-dot', 'workspace-gdrive-dot'];
+        for (var i = 0; i < dotIds.length; i++) {
+          var d = document.getElementById(dotIds[i]);
+          if (d) d.className = 'gdrive-status-dot' + (status !== 'disconnected' ? ' ' + status : '');
+        }
+        var labelText = status === 'connected' ? '☁️ Synced ✓' : status === 'syncing' ? '☁️ Syncing...' : status === 'error' ? '☁️ Sync Retry' : '☁️ Drive Sync';
+        var sLbl = document.getElementById('studio-gdrive-label');
+        var wLbl = document.getElementById('workspace-gdrive-label');
+        if (sLbl) sLbl.textContent = labelText;
+        if (wLbl) wLbl.textContent = labelText;
+
+        var badge = document.getElementById('gdrive-modal-badge');
+        if (badge) {
+          badge.className = 'gdrive-badge' + (status !== 'disconnected' ? ' ' + status : '');
+          badge.textContent = status === 'connected' ? 'Connected & Auto-Syncing' : status === 'syncing' ? 'Syncing to Drive...' : status === 'error' ? 'Attention Needed' : 'Not Connected';
+        }
+        var lastSyncEl = document.getElementById('gdrive-last-sync-text');
+        if (lastSyncEl) lastSyncEl.textContent = gdriveState.lastSync || 'Never';
+
+        var isConnected = !!gdriveState.accessToken && Date.now() < gdriveState.tokenExpiry;
+        var connectBtn = document.getElementById('gdrive-connect-btn');
+        var syncNowBtn = document.getElementById('gdrive-sync-now-btn');
+        var restoreBtn = document.getElementById('gdrive-restore-btn');
+        var disconnectBtn = document.getElementById('gdrive-disconnect-btn');
+        if (connectBtn) connectBtn.style.display = isConnected ? 'none' : 'inline-flex';
+        if (syncNowBtn) syncNowBtn.style.display = isConnected ? 'inline-flex' : 'none';
+        if (restoreBtn) restoreBtn.style.display = isConnected ? 'inline-flex' : 'none';
+        if (disconnectBtn) disconnectBtn.style.display = isConnected ? 'inline-flex' : 'none';
+      }
+
+      function loadGoogleIdentityScript(callback) {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+          gdriveState.gisLoaded = true;
+          if (callback) callback(true);
+          return;
+        }
+        var existing = document.getElementById('gis-client-script');
+        if (existing) {
+          existing.addEventListener('load', function () { callback(true); });
+          return;
+        }
+        var script = document.createElement('script');
+        script.id = 'gis-client-script';
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.onload = function () {
+          gdriveState.gisLoaded = true;
+          if (callback) callback(true);
+        };
+        script.onerror = function () {
+          if (callback) callback(false);
+        };
+        document.head.appendChild(script);
+      }
+
+      function connectGoogleDrive() {
+        var clientId = gdriveState.clientId || getStoredGoogleClientId();
+        if (!clientId) {
+          showGDriveBanner('Please enter your Google OAuth 2.0 Client ID below first (free in Google Cloud Console).', '');
+          var inputEl = document.getElementById('gdrive-client-id-input');
+          if (inputEl) inputEl.focus();
+          return;
+        }
+        if (window.location.protocol === 'file:') {
+          showGDriveBanner('Google OAuth requires an HTTPS or localhost URL (for example Cloudflare Pages or GitHub Pages).', 'danger');
+          return;
+        }
+        gdriveState.status = 'syncing';
+        updateGDriveUI();
+        loadGoogleIdentityScript(function (ok) {
+          if (!ok || !(window.google && window.google.accounts && window.google.accounts.oauth2)) {
+            gdriveState.status = 'error';
+            updateGDriveUI();
+            showGDriveBanner('Could not load Google Sign-In script. Please check your internet connection.', 'danger');
+            return;
+          }
+          try {
+            var tokenClient = window.google.accounts.oauth2.initTokenClient({
+              client_id: clientId,
+              scope: GDRIVE_SCOPE,
+              callback: function (resp) {
+                if (resp && resp.access_token) {
+                  gdriveState.accessToken = resp.access_token;
+                  gdriveState.tokenExpiry = Date.now() + ((resp.expires_in || 3500) * 1000);
+                  gdriveState.status = 'connected';
+                  showGDriveBanner('Connected to Google Drive! Checking for existing cloud backup...', 'success');
+                  updateGDriveUI();
+                  checkOrCreateDriveJournal(true);
+                } else {
+                  gdriveState.status = 'error';
+                  updateGDriveUI();
+                  showGDriveBanner('Sign-in was canceled or did not return an access token.', 'danger');
+                }
+              }
+            });
+            tokenClient.requestAccessToken({ prompt: '' });
+          } catch (err) {
+            gdriveState.status = 'error';
+            updateGDriveUI();
+            showGDriveBanner('OAuth Error: ' + (err && err.message ? err.message : 'Unable to initialize sign-in.'), 'danger');
+          }
+        });
+      }
+
+      function gdriveFetch(url, options) {
+        var opts = options || {};
+        opts.headers = opts.headers || {};
+        opts.headers['Authorization'] = 'Bearer ' + gdriveState.accessToken;
+        return fetch(url, opts).then(function (res) {
+          if (res.status === 401) {
+            gdriveState.accessToken = null;
+            gdriveState.status = 'disconnected';
+            updateGDriveUI();
+            throw new Error('Google Drive session expired. Click "Connect Google Drive" to refresh.');
+          }
+          if (!res.ok) throw new Error('Google Drive API error (' + res.status + ')');
+          return res.json();
+        });
+      }
+
+      function checkOrCreateDriveJournal(promptOnExisting) {
+        if (!gdriveState.accessToken) return;
+        gdriveState.status = 'syncing';
+        updateGDriveUI();
+        var q = encodeURIComponent("name='" + GDRIVE_FILE_NAME + "' and trashed=false");
+        gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name,modifiedTime)&spaces=drive')
+          .then(function (data) {
+            var files = (data && data.files) || [];
+            if (files.length > 0) {
+              gdriveState.fileId = files[0].id;
+              return downloadDriveJournal(files[0].id, promptOnExisting);
+            } else {
+              return uploadDriveJournal(true);
+            }
+          })
+          .catch(function (err) {
+            gdriveState.status = 'error';
+            updateGDriveUI();
+            showGDriveBanner(err.message || 'Unable to reach Google Drive.', 'danger');
+          });
+      }
+
+      function downloadDriveJournal(fileId, promptUser) {
+        return gdriveFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media')
+          .then(function (remoteData) {
+            if (!remoteData || !remoteData.spreads) {
+              return uploadDriveJournal(true);
+            }
+            if (promptUser) {
+              gdriveState.pendingRemotePayload = remoteData;
+              gdriveState.status = 'connected';
+              updateGDriveUI();
+              var cBox = document.getElementById('gdrive-conflict-box');
+              if (cBox) cBox.classList.add('visible');
+            } else {
+              applyRemoteJournalPayload(remoteData);
+            }
+          });
+      }
+
+      function applyRemoteJournalPayload(remoteData) {
+        appState = remoteData;
+        var cBox = document.getElementById('gdrive-conflict-box');
+        if (cBox) cBox.classList.remove('visible');
+        gdriveState.pendingRemotePayload = null;
+        if (typeof update3DBookAppearance === 'function') update3DBookAppearance();
+        if (typeof renderCurrentSpread === 'function') renderCurrentSpread();
+        gdriveState.status = 'connected';
+        gdriveState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        updateGDriveUI();
+        showGDriveBanner('Cloud journal loaded from Google Drive!', 'success');
+      }
+
+      function uploadDriveJournal(isInitial) {
+        if (!gdriveState.accessToken || Date.now() >= gdriveState.tokenExpiry) return;
+        if (typeof captureCurrentSpreadDOM === 'function') captureCurrentSpreadDOM();
+        gdriveState.status = 'syncing';
+        updateGDriveUI();
+
+        var boundary = '-------atelier3djournalboundary';
+        var metadata = { name: GDRIVE_FILE_NAME, mimeType: 'application/json' };
+        var body =
+          '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+          JSON.stringify(metadata) + '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' +
+          JSON.stringify(appState) + '\r\n--' + boundary + '--';
+
+        var url = gdriveState.fileId
+          ? 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(gdriveState.fileId) + '?uploadType=multipart&fields=id,modifiedTime'
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
+        var method = gdriveState.fileId ? 'PATCH' : 'POST';
+
+        return gdriveFetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+          body: body
+        })
+          .then(function (res) {
+            if (res && res.id) gdriveState.fileId = res.id;
+            gdriveState.status = 'connected';
+            gdriveState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            updateGDriveUI();
+            if (isInitial) {
+              showGDriveBanner('Journal synced to your Google Drive (' + GDRIVE_FILE_NAME + ').', 'success');
+            }
+          })
+          .catch(function (err) {
+            gdriveState.status = 'error';
+            updateGDriveUI();
+            showGDriveBanner(err.message || 'Cloud save failed. Local copy is still safe.', 'danger');
+          });
+      }
+
+      function queueGoogleDriveSync() {
+        if (!gdriveState.accessToken || Date.now() >= gdriveState.tokenExpiry) return;
+        if (gdriveState.syncTimer) clearTimeout(gdriveState.syncTimer);
+        gdriveState.syncTimer = setTimeout(function () {
+          uploadDriveJournal(false);
+        }, 2500);
+      }
+
+      function initGoogleDriveSyncUI() {
+        gdriveState.clientId = getStoredGoogleClientId();
+        var inputEl = document.getElementById('gdrive-client-id-input');
+        if (inputEl && gdriveState.clientId) inputEl.value = gdriveState.clientId;
+
+        var modal = document.getElementById('gdrive-modal');
+        function openModal() {
+          if (modal) modal.classList.add('open');
+          updateGDriveUI();
+        }
+        function closeModal() {
+          if (modal) modal.classList.remove('open');
+        }
+
+        var sBtn = document.getElementById('studio-gdrive-btn');
+        var wBtn = document.getElementById('workspace-gdrive-btn');
+        var cBtn = document.getElementById('gdrive-close-btn');
+        if (sBtn) sBtn.addEventListener('click', openModal);
+        if (wBtn) wBtn.addEventListener('click', openModal);
+        if (cBtn) cBtn.addEventListener('click', closeModal);
+        if (modal) {
+          modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeModal();
+          });
+        }
+
+        var saveIdBtn = document.getElementById('gdrive-save-client-btn');
+        if (saveIdBtn) {
+          saveIdBtn.addEventListener('click', function () {
+            var val = inputEl ? inputEl.value : '';
+            setStoredGoogleClientId(val);
+            showGDriveBanner('Google Client ID saved locally. Click "Connect Google Drive" above to sign in.', 'success');
+          });
+        }
+
+        var connBtn = document.getElementById('gdrive-connect-btn');
+        var syncBtn = document.getElementById('gdrive-sync-now-btn');
+        var restBtn = document.getElementById('gdrive-restore-btn');
+        var discBtn = document.getElementById('gdrive-disconnect-btn');
+        var pullConfirmBtn = document.getElementById('gdrive-pull-confirm-btn');
+        var pushConfirmBtn = document.getElementById('gdrive-push-confirm-btn');
+
+        if (connBtn) connBtn.addEventListener('click', connectGoogleDrive);
+        if (syncBtn) syncBtn.addEventListener('click', function () { uploadDriveJournal(true); });
+        if (restBtn) restBtn.addEventListener('click', function () {
+          if (gdriveState.fileId) downloadDriveJournal(gdriveState.fileId, false);
+          else checkOrCreateDriveJournal(false);
+        });
+        if (discBtn) discBtn.addEventListener('click', function () {
+          gdriveState.accessToken = null;
+          gdriveState.tokenExpiry = 0;
+          gdriveState.fileId = null;
+          gdriveState.status = 'disconnected';
+          var cBox = document.getElementById('gdrive-conflict-box');
+          if (cBox) cBox.classList.remove('visible');
+          updateGDriveUI();
+          showGDriveBanner('Disconnected from Google Drive. Your local journal remains saved on this device.', '');
+        });
+        if (pullConfirmBtn) pullConfirmBtn.addEventListener('click', function () {
+          if (gdriveState.pendingRemotePayload) applyRemoteJournalPayload(gdriveState.pendingRemotePayload);
+        });
+        if (pushConfirmBtn) pushConfirmBtn.addEventListener('click', function () {
+          var cBox = document.getElementById('gdrive-conflict-box');
+          if (cBox) cBox.classList.remove('visible');
+          gdriveState.pendingRemotePayload = null;
+          uploadDriveJournal(true);
+        });
+
+        updateGDriveUI();
+      }
+
+      /* =======================================================================
+         7. BOOTSTRAP APPLICATION
+         ======================================================================= */
+      function bootJournalApp() {
+        loadInitialState(function () {
+          update3DBookAppearance();
+          init3DStudio();
+          initDrawingCanvases();
+          initStudioAndWorkspaceUI();
+          initGoogleDriveSyncUI();
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootJournalApp);
+      } else {
+        bootJournalApp();
+      }
+    </script>
+  
+</body></html>
